@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEditor;
 using UnityEngine;
@@ -5,14 +6,20 @@ using UnityEngine;
 namespace NumberLink.UI.Editor
 {
     /// <summary>
-    /// Fake GameEvents publisher for testing the HUD in Play Mode without the game loop.
+    /// Fake GameEvents publisher for testing HUD, SFX, and CellFeedback in Play Mode
+    /// without the game loop or Cell.prefab.
     /// </summary>
     public static class HudFakeEvents
     {
         private const float DefaultNextPuzzleDelay = 0.5f;
+        private const string TestCellSpritePath = "Assets/Resources/SquareSliced32.png";
+        private static readonly Color TestCellColor = new Color(0.16470589f, 0.18431373f, 0.30980393f, 1f);
 
         private static int _puzzleId = 1;
         private static bool _recordBrokenInStreak;
+        private static readonly List<GameObject> SpawnedTestCells = new List<GameObject>();
+        private static Sprite _fallbackTestSprite;
+        private static Texture2D _fallbackTestTexture;
 
         [InitializeOnLoadMethod]
         private static void RegisterPlayModeReset()
@@ -27,6 +34,8 @@ namespace NumberLink.UI.Editor
             {
                 _puzzleId = 1;
                 _recordBrokenInStreak = false;
+                SpawnedTestCells.Clear();
+                CleanupFallbackResources();
             }
         }
 
@@ -192,6 +201,219 @@ namespace NumberLink.UI.Editor
             _puzzleId++;
             GameEvents.RaisePuzzleStarted(_puzzleId, PuzzleDifficulty.Easy);
             Debug.Log($"[HudFakeEvents] EndTransition -> PuzzleStarted(#{_puzzleId}), IsTransitioning={GameEvents.IsTransitioning}");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Added (0,0 -> 0,1)", false, 60)]
+        private static void MenuBridgeAdded() => BridgeAdded();
+
+        public static void BridgeAdded(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1, int bridgeCount = 1)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            int clampedCount = Mathf.Clamp(bridgeCount, 1, 2);
+            GameEvents.RaiseBridgeAdded(fromRow, fromCol, toRow, toCol, clampedCount);
+            Debug.Log($"[HudFakeEvents] BridgeAdded -> ({fromRow},{fromCol}) -> ({toRow},{toCol}), count={clampedCount}");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Removed (0,0 -> 0,1)", false, 61)]
+        private static void MenuBridgeRemoved() => BridgeRemoved();
+
+        public static void BridgeRemoved(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseBridgeRemoved(fromRow, fromCol, toRow, toCol);
+            Debug.Log($"[HudFakeEvents] BridgeRemoved -> ({fromRow},{fromCol}) -> ({toRow},{toCol})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Cell Completed (0,0)", false, 62)]
+        private static void MenuCellCompleted() => CellCompleted();
+
+        public static void CellCompleted(int row = 0, int col = 0)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseCellCompleted(row, col);
+            Debug.Log($"[HudFakeEvents] CellCompleted -> ({row},{col})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected ZeroCell (0,0)", false, 63)]
+        private static void MenuBridgeRejectedZeroCell() => BridgeRejected(0, 0, BridgeRejectReason.ZeroCell);
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected Crossing (0,0)", false, 64)]
+        private static void MenuBridgeRejectedCrossing() => BridgeRejected(0, 0, BridgeRejectReason.Crossing);
+
+        public static void BridgeRejected(int row = 0, int col = 0, BridgeRejectReason reason = BridgeRejectReason.ZeroCell)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseBridgeRejected(row, col, reason);
+            Debug.Log($"[HudFakeEvents] BridgeRejected -> ({row},{col}), reason={reason}");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Spawn Test Cell (0,0)", false, 70)]
+        private static void MenuSpawnTestCell() => SpawnTestCell(0, 0);
+
+        public static GameObject SpawnTestCell(int row = 0, int col = 0)
+        {
+            if (!EnsurePlayMode())
+            {
+                return null;
+            }
+
+            string cellName = $"TestCell_{row}_{col}";
+            RemoveExistingTestCell(cellName);
+
+            Vector3 spawnPos = Vector3.zero;
+            Camera mainCam = Camera.main;
+            if (mainCam != null)
+            {
+                Vector3 camPos = mainCam.transform.position;
+                spawnPos = new Vector3(camPos.x + col * 1.5f, camPos.y + row * 1.5f, 0f);
+            }
+            else
+            {
+                spawnPos = new Vector3(col * 1.5f, row * 1.5f, 0f);
+            }
+
+            GameObject root = new GameObject(cellName);
+            root.transform.position = spawnPos;
+            root.transform.rotation = Quaternion.identity;
+            root.transform.localScale = Vector3.one;
+
+            TestGridCell gridCell = root.AddComponent<TestGridCell>();
+            gridCell.SetCoordinates(row, col);
+
+            GameObject visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+
+            SpriteRenderer spriteRenderer = visual.AddComponent<SpriteRenderer>();
+            spriteRenderer.sprite = LoadOrCreateTestSprite();
+            spriteRenderer.color = TestCellColor;
+            spriteRenderer.sortingOrder = 10;
+
+            visual.AddComponent<CellFeedback>();
+
+            SpawnedTestCells.Add(root);
+            Debug.Log($"[HudFakeEvents] SpawnTestCell({row}, {col}) -> created '{cellName}' at {spawnPos} with TestGridCell(IGridCell) + Visual(SpriteRenderer, CellFeedback)");
+            return root;
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Clear Test Cells", false, 71)]
+        public static void ClearTestCells()
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            int destroyed = 0;
+            for (int i = SpawnedTestCells.Count - 1; i >= 0; i--)
+            {
+                GameObject go = SpawnedTestCells[i];
+                if (go != null)
+                {
+                    Object.Destroy(go);
+                    destroyed++;
+                }
+            }
+
+            SpawnedTestCells.Clear();
+            Debug.Log($"[HudFakeEvents] ClearTestCells -> destroyed {destroyed} temporary test cell(s).");
+        }
+
+        private static void RemoveExistingTestCell(string cellName)
+        {
+            for (int i = SpawnedTestCells.Count - 1; i >= 0; i--)
+            {
+                GameObject existing = SpawnedTestCells[i];
+                if (existing == null)
+                {
+                    SpawnedTestCells.RemoveAt(i);
+                    continue;
+                }
+
+                if (existing.name == cellName)
+                {
+                    Object.Destroy(existing);
+                    SpawnedTestCells.RemoveAt(i);
+                }
+            }
+        }
+
+        private static Sprite LoadOrCreateTestSprite()
+        {
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(TestCellSpritePath);
+            if (sprite != null)
+            {
+                return sprite;
+            }
+
+            if (_fallbackTestSprite == null)
+            {
+                _fallbackTestTexture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[32 * 32];
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = Color.white;
+                }
+
+                _fallbackTestTexture.SetPixels(pixels);
+                _fallbackTestTexture.Apply();
+                _fallbackTestSprite = Sprite.Create(
+                    _fallbackTestTexture,
+                    new Rect(0f, 0f, 32f, 32f),
+                    new Vector2(0.5f, 0.5f),
+                    32f);
+            }
+
+            return _fallbackTestSprite;
+        }
+
+        private static void CleanupFallbackResources()
+        {
+            if (_fallbackTestSprite != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Object.Destroy(_fallbackTestSprite);
+                }
+                else
+                {
+                    Object.DestroyImmediate(_fallbackTestSprite);
+                }
+
+                _fallbackTestSprite = null;
+            }
+
+            if (_fallbackTestTexture != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Object.Destroy(_fallbackTestTexture);
+                }
+                else
+                {
+                    Object.DestroyImmediate(_fallbackTestTexture);
+                }
+
+                _fallbackTestTexture = null;
+            }
         }
 
         private static bool EnsurePlayMode()

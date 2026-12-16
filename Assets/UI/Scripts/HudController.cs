@@ -29,8 +29,16 @@ namespace NumberLink.UI
         [SerializeField, Min(0.1f)] private float _skipConfirmDuration = 2f;
         [SerializeField] private Color _skipConfirmColor = new Color(0.95686275f, 0.3137255f, 0.3137255f, 1f);
 
+        [Header("Score Counter")]
+        [SerializeField, Min(0.05f)] private float _scoreCountDuration = 0.35f;
+
+        [Header("Combo Punch")]
+        [SerializeField, Min(0.05f)] private float _comboPunchDuration = 0.22f;
+        [SerializeField, Min(1f)] private float _comboPunchScale = 1.24f;
+
         [Header("Record Flash")]
         [SerializeField] private Color _recordFlashColor = new Color(0.95686275f, 0.3137255f, 0.3137255f, 1f);
+        [SerializeField] private Color _recordFlashHighlightColor = new Color(1f, 0.86f, 0.42f, 1f);
         [SerializeField, Min(0.1f)] private float _recordFlashDuration = 0.9f;
         [SerializeField, Min(1)] private int _recordFlashBlinks = 3;
         [SerializeField, Min(1f)] private float _recordFlashScale = 1.22f;
@@ -38,10 +46,17 @@ namespace NumberLink.UI
         private bool _defaultsCached;
         private Color _recordBaseColor = Color.white;
         private Vector3 _recordBaseScale = Vector3.one;
+        private Vector3 _comboBaseScale = Vector3.one;
         private Color _skipNormalColor = new Color(0.16470589f, 0.18431373f, 0.30980393f, 1f);
+
+        private int _displayedScore;
+        private int _targetScore;
+        private int _lastStreak;
 
         private bool _isConfirmingSkip;
         private Coroutine _skipConfirmRoutine;
+        private Coroutine _scoreCountRoutine;
+        private Coroutine _comboPunchRoutine;
         private Coroutine _recordFlashRoutine;
 
         private void Awake()
@@ -67,18 +82,22 @@ namespace NumberLink.UI
             }
 
             ResetSkipConfirm();
+            StopComboPunchAndRestore();
+            StopRecordFlashAndRestore();
 
             if (GameEvents.HasState)
             {
-                ApplyScore(GameEvents.CurrentScore);
+                SetScoreImmediate(GameEvents.CurrentScore);
                 ApplyRecord(GameEvents.CurrentRecord);
-                ApplyCombo(GameEvents.CurrentStreak, GameEvents.CurrentMultiplier, GameEvents.ComboEnabled);
+                _lastStreak = GameEvents.CurrentStreak;
+                ApplyCombo(GameEvents.CurrentStreak, GameEvents.CurrentMultiplier, GameEvents.ComboEnabled, punch: false);
             }
             else
             {
-                ApplyScore(0);
+                SetScoreImmediate(0);
                 ApplyRecord(0);
-                ApplyCombo(0, 1f, GameEvents.ComboEnabled);
+                _lastStreak = 0;
+                ApplyCombo(0, 1f, GameEvents.ComboEnabled, punch: false);
             }
 
             SetSkipInteractable(!GameEvents.IsTransitioning);
@@ -100,6 +119,8 @@ namespace NumberLink.UI
             }
 
             ResetSkipConfirm();
+            StopScoreCountAndSnap();
+            StopComboPunchAndRestore();
             StopRecordFlashAndRestore();
         }
 
@@ -116,6 +137,12 @@ namespace NumberLink.UI
                 _recordBaseScale = _recordValueText.rectTransform.localScale;
             }
 
+            Transform comboTarget = GetComboTargetTransform();
+            if (comboTarget != null)
+            {
+                _comboBaseScale = comboTarget.localScale;
+            }
+
             if (_skipButtonBackground != null)
             {
                 _skipNormalColor = _skipButtonBackground.color;
@@ -124,9 +151,26 @@ namespace NumberLink.UI
             _defaultsCached = true;
         }
 
+        private Transform GetComboTargetTransform()
+        {
+            if (_comboContainer != null)
+            {
+                return _comboContainer.transform;
+            }
+
+            return _comboText != null ? _comboText.transform : null;
+        }
+
         private void HandleScoreChanged(int score, int gained)
         {
-            ApplyScore(score);
+            if (gained > 0 && isActiveAndEnabled && _scoreValueText != null && score != _displayedScore)
+            {
+                StartScoreCount(_displayedScore, score);
+            }
+            else
+            {
+                SetScoreImmediate(score);
+            }
         }
 
         private void HandleRecordChanged(int record)
@@ -136,7 +180,10 @@ namespace NumberLink.UI
 
         private void HandleComboChanged(int streak, float multiplier, bool comboEnabled)
         {
-            ApplyCombo(streak, multiplier, comboEnabled);
+            bool increased = comboEnabled && streak >= 2 && streak > _lastStreak;
+            _lastStreak = streak;
+
+            ApplyCombo(streak, multiplier, comboEnabled, punch: increased);
 
             if (streak <= 0 && _isConfirmingSkip)
             {
@@ -196,7 +243,71 @@ namespace NumberLink.UI
             EnterSkipConfirm();
         }
 
-        private void ApplyScore(int score)
+        private void SetScoreImmediate(int score)
+        {
+            if (_scoreCountRoutine != null)
+            {
+                StopCoroutine(_scoreCountRoutine);
+                _scoreCountRoutine = null;
+            }
+
+            _targetScore = score;
+            _displayedScore = score;
+            ApplyScoreText(score);
+        }
+
+        private void StartScoreCount(int fromScore, int toScore)
+        {
+            if (_scoreCountRoutine != null)
+            {
+                StopCoroutine(_scoreCountRoutine);
+                _scoreCountRoutine = null;
+            }
+
+            _targetScore = toScore;
+            _scoreCountRoutine = StartCoroutine(ScoreCountRoutine(fromScore, toScore));
+        }
+
+        private void StopScoreCountAndSnap()
+        {
+            if (_scoreCountRoutine != null)
+            {
+                StopCoroutine(_scoreCountRoutine);
+                _scoreCountRoutine = null;
+            }
+
+            _displayedScore = _targetScore;
+            ApplyScoreText(_targetScore);
+        }
+
+        private IEnumerator ScoreCountRoutine(int fromScore, int toScore)
+        {
+            float duration = Mathf.Max(0.05f, _scoreCountDuration);
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float inv = 1f - t;
+                float eased = 1f - (inv * inv * inv);
+
+                int value = Mathf.RoundToInt(Mathf.Lerp(fromScore, toScore, eased));
+                if (value != _displayedScore)
+                {
+                    _displayedScore = value;
+                    ApplyScoreText(value);
+                }
+
+                yield return null;
+            }
+
+            _scoreCountRoutine = null;
+            _displayedScore = toScore;
+            ApplyScoreText(toScore);
+        }
+
+        private void ApplyScoreText(int score)
         {
             if (_scoreValueText != null)
             {
@@ -212,22 +323,90 @@ namespace NumberLink.UI
             }
         }
 
-        private void ApplyCombo(int streak, float multiplier, bool comboEnabled)
+        private void ApplyCombo(int streak, float multiplier, bool comboEnabled, bool punch)
         {
             bool visible = comboEnabled && streak >= 2;
-            GameObject target = _comboContainer != null
-                ? _comboContainer
-                : (_comboText != null ? _comboText.gameObject : null);
+            Transform targetTransform = GetComboTargetTransform();
+            GameObject target = targetTransform != null ? targetTransform.gameObject : null;
+
+            if (!visible)
+            {
+                StopComboPunchAndRestore();
+                if (target != null)
+                {
+                    target.SetActive(false);
+                }
+
+                return;
+            }
 
             if (target != null)
             {
-                target.SetActive(visible);
+                target.SetActive(true);
             }
 
-            if (visible && _comboText != null)
+            if (_comboText != null)
             {
                 _comboText.text = string.Format(CultureInfo.InvariantCulture, "x{0:0.0}", multiplier);
             }
+
+            if (punch && isActiveAndEnabled && targetTransform != null)
+            {
+                StopComboPunchAndRestore();
+                _comboPunchRoutine = StartCoroutine(ComboPunchRoutine(targetTransform));
+            }
+        }
+
+        private void StopComboPunchAndRestore()
+        {
+            if (_comboPunchRoutine != null)
+            {
+                StopCoroutine(_comboPunchRoutine);
+                _comboPunchRoutine = null;
+            }
+
+            Transform targetTransform = GetComboTargetTransform();
+            if (targetTransform != null && _defaultsCached)
+            {
+                targetTransform.localScale = _comboBaseScale;
+            }
+        }
+
+        private IEnumerator ComboPunchRoutine(Transform targetTransform)
+        {
+            float duration = Mathf.Max(0.05f, _comboPunchDuration);
+            float peakScale = Mathf.Max(1f, _comboPunchScale);
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+
+                float scaleFactor;
+                if (t < 0.3f)
+                {
+                    float up = t / 0.3f;
+                    float easeOut = 1f - (1f - up) * (1f - up);
+                    scaleFactor = Mathf.Lerp(1f, peakScale, easeOut);
+                }
+                else
+                {
+                    float down = (t - 0.3f) / 0.7f;
+                    float smooth = down * down * (3f - 2f * down);
+                    scaleFactor = Mathf.Lerp(peakScale, 1f, smooth);
+                }
+
+                if (targetTransform != null)
+                {
+                    targetTransform.localScale = _comboBaseScale * scaleFactor;
+                }
+
+                yield return null;
+            }
+
+            _comboPunchRoutine = null;
+            StopComboPunchAndRestore();
         }
 
         private void SetSkipInteractable(bool interactable)
@@ -326,13 +505,20 @@ namespace NumberLink.UI
             {
                 elapsed += Time.unscaledDeltaTime;
                 float normalized = Mathf.Clamp01(elapsed / duration);
-                float wave = Mathf.Sin(normalized * blinks * Mathf.PI);
-                float pulse = Mathf.Abs(wave);
+                float envelope = Mathf.Sin(normalized * Mathf.PI);
+                float flash = Mathf.Abs(Mathf.Sin(normalized * blinks * Mathf.PI));
+                float decay = 1f - (0.3f * normalized);
+
+                float colorBlend = Mathf.Clamp01(flash * decay);
+                Color peakColor = Color.Lerp(_recordFlashColor, _recordFlashHighlightColor, 0.35f * flash);
+                Color currentColor = Color.Lerp(_recordBaseColor, peakColor, colorBlend);
+
+                float scaleAmount = (0.45f * envelope) + (0.55f * flash * decay);
+                float scale = Mathf.Lerp(1f, peakScale, Mathf.Clamp01(scaleAmount));
 
                 if (_recordValueText != null)
                 {
-                    _recordValueText.color = Color.Lerp(_recordBaseColor, _recordFlashColor, pulse);
-                    float scale = Mathf.Lerp(1f, peakScale, pulse);
+                    _recordValueText.color = currentColor;
                     _recordValueText.rectTransform.localScale = _recordBaseScale * scale;
                 }
 

@@ -40,6 +40,7 @@ namespace NumberLink.UI.Editor
 
             EnsureFolderExists(UiRootFolder);
             EnsureFolderExists(PrefabsFolder);
+            SfxGenerator.GenerateAllIfMissing();
 
             GameObject hudPrefab = BuildAndSavePrefab();
             if (hudPrefab == null)
@@ -84,6 +85,14 @@ namespace NumberLink.UI.Editor
 
                 hudRoot.AddComponent<GraphicRaycaster>();
                 HudController controller = hudRoot.AddComponent<HudController>();
+
+                AudioSource audioSource = hudRoot.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+                audioSource.loop = false;
+                audioSource.spatialBlend = 0f;
+                audioSource.volume = 1f;
+
+                SfxPlayer sfxPlayer = hudRoot.AddComponent<SfxPlayer>();
 
                 // Safe area root covering full screen (adjusted at runtime by SafeAreaFitter)
                 RectTransform safeAreaRoot = CreateRect("SafeAreaRoot", hudRoot.transform);
@@ -250,6 +259,9 @@ namespace NumberLink.UI.Editor
                 if (recordFlashColorProp != null) recordFlashColorProp.colorValue = ColorCoral;
 
                 so.ApplyModifiedPropertiesWithoutUndo();
+
+                // Wire SfxPlayer serialized references
+                WireSfxPlayer(sfxPlayer, audioSource);
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(hudRoot, PrefabPath, out bool success);
                 if (!success || savedPrefab == null)
@@ -490,6 +502,37 @@ namespace NumberLink.UI.Editor
 
             image.color = color;
             image.raycastTarget = raycastTarget;
+        }
+
+        private static void WireSfxPlayer(SfxPlayer sfxPlayer, AudioSource audioSource)
+        {
+            SerializedObject sfxSo = new SerializedObject(sfxPlayer);
+            AssignObjectReference(sfxSo, "_audioSource", audioSource);
+
+            SerializedProperty volumeProp = sfxSo.FindProperty("_volume");
+            if (volumeProp != null)
+            {
+                volumeProp.floatValue = 0.8f;
+            }
+
+            AssignObjectReference(sfxSo, "_cellCompleteClip", LoadAudioClip(SfxGenerator.CellCompletePath));
+            AssignObjectReference(sfxSo, "_bridgeAddClip", LoadAudioClip(SfxGenerator.BridgeAddPath));
+            AssignObjectReference(sfxSo, "_bridgeRemoveClip", LoadAudioClip(SfxGenerator.BridgeRemovePath));
+            AssignObjectReference(sfxSo, "_puzzleSolvedClip", LoadAudioClip(SfxGenerator.PuzzleSolvedPath));
+            AssignObjectReference(sfxSo, "_recordBrokenClip", LoadAudioClip(SfxGenerator.RecordBrokenPath));
+
+            sfxSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static AudioClip LoadAudioClip(string assetPath)
+        {
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+            if (clip == null)
+            {
+                Debug.LogWarning($"[HudPrefabBuilder] AudioClip bulunamadi: {assetPath}");
+            }
+
+            return clip;
         }
 
         private static void AssignObjectReference(SerializedObject so, string propertyName, Object value)
