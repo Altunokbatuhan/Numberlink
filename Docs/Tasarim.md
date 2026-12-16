@@ -80,6 +80,10 @@
 - Her değişiklikte (köprü ekle/sil, çözüm, atla) kaydedilir.
 - Yöntem: `PlayerPrefs` içinde tek bir JSON (Android/iOS/WebGL'de çalışır),
   içinde sürüm alanı bulunur.
+- Kayıtta bulmaca setinin izi (`setHash`) de tutulur. Set değişmişse (yeni
+  bulmacalar kaydedilmiş) eski kayıt uyarıyla silinir, oyun hata vermeden temiz
+  başlar (puan, seri ve rekor dahil). Bozuk ya da eski sürüm kayıt da aynı şekilde.
+- Kayıt doğrulaması (`Dogrula/Kayit`) gerçek kayda dokunmaz, ayrı anahtar kullanır.
 
 ### 2.6 Ayarlanabilir sayılar
 
@@ -139,60 +143,8 @@
 
 ## 4. Bulmacalar
 
-- 30 adet: **10 kolay, 12 orta, 8 zor**. Yalnızca **kare** ızgara, 3×3 ile 5×5 arası.
-- Kayıtlı set: `Assets/LevelGenerator/Data/PuzzleSet.asset` (`Tools/NumberLink/LevelGenerator/Uret ve
-  Kaydet`; kotalar dolmaz ya da doğrulama geçmezse kaydetmez).
-- **Kalite filtresi** (sahip kararı, 2026-12-16):
-  - Dört kenar satır/sütununun her birinde en az bir ada.
-  - En az ada: 3×3 → 5, 4×4 → 7, 5×5 → 9 (2n−1).
-  - Çözümde çift köprülü bağlantıların oranı en fazla %70.
-- Aday azsa deneme sayısı 10 katına kadar artırılır; kota yine dolmazsa üretici
-  durur, eşikleri kendiliğinden değiştirmez.
-- Küçük üretici + çözücü: saf C#, seed'li, `System.Random`, Unity API'si
-  kullanmaz, editörde bir menüden çalışır. Oyun çalışırken üretim yapılmaz.
-- Üretim iki aşamalıdır: önce sayılar raporlanır (zorluk başına kaç aday bulundu,
-  teknik dağılımı); asset **sahibin onayından sonra** kaydedilir.
-- Zor bulmaca yetmezse eşikler kendiliğinden değiştirilmez; sahibe sorulur.
-- **Boyut kotaları** (sahip kararı, 2026-12-16):
-
-  | Zorluk | 3×3 | 4×4 | 5×5 |
-  |--------|-----|-----|-----|
-  | Kolay (10) | 3 | 4 | 3 |
-  | Orta (12)  | – | 6 | 6 |
-  | Zor (8)    | – | 4 | 4 |
-
-  Zor bulmacada 3×3 yoktur.
-- **İlk oyun:** 1–2. bulmaca 3×3, 3–6. bulmaca 4×4; sonrası kotalara göre
-  karışık (üretici sıralar, çalışma anındaki kuyruk ilk açılışta set sırasını
-  kullanır).
-- **Farklı yerleşim:** seçilen 30 bulmacanın hiçbiri aynı dolu/boş hücre
-  desenini paylaşmaz (desen de 8 simetriyle kanonik anahtara çevrilir).
-  Doldurulamazsa üretici bunu raporlar, kendiliğinden gevşetmez.
-- **Kabul şartı:**
-  1. Yalnızca sayı kuralları (en fazla 2 köprü, kesişme yasağı dahil) ile
-     **tek çözüm** vardır. Tek parça kuralı çözümde kullanılmaz.
-  2. O tek çözüm **tek parça bağlıdır**.
-  - Tek parça kuralı oyuncuya anlatılmaz.
-- Döndürülmüş/aynalanmış kopyalar elenir: her bulmacanın 8 simetri dönüşümünden
-  sözlük sırasında en küçüğü "kanonik anahtar" olur; aynı anahtar ikinci kez
-  kabul edilmez.
-
-### 4.1 Zorluk ölçümü (geçici olarak kabul edildi)
-
-Çözücü, insanın kullandığı teknikleri kolaydan zora sırayla dener; bulmacayı
-bitirmek için gereken **en zor teknik** ve **adım sayısı** zorluğu belirler.
-
-| Seviye | Teknik |
-|--------|--------|
-| T1 | Doyma: kalan sayı = komşulara kalan kapasite → hepsi zorunlu. |
-| T2 | En az bir: kalan sayı, diğer komşuların kapasitesinden büyükse o komşuya en az 1 köprü zorunlu. |
-| T3 | Kesişme çıkarımı: bir köprü, zorunlu bir köprüyü keseceği için elenir. |
-| T4 | Deneme: bir varsayımın çelişkiye yol açtığını göstermek (tek seviye derinlik). |
-
-- **Kolay:** yalnız T1–T2 yeter.
-- **Orta:** T3 gerekir. (T1–T2 ile çok adım eşiği `MediumMinSteps` üretici ayarında var; şu an 0 = kapalı.)
-- **Zor:** T4 gerekir.
-- Ek ölçüler (eşitlikte sıralama için): ada sayısı, T4 kullanım sayısı.
+Üretim, zorluk tanımları, kalite kuralları ve generator sahnesi:
+[LevelGenerator.md](LevelGenerator.md).
 
 ## 5. Doğrulama
 

@@ -56,7 +56,7 @@
 |-----|-------|
 | `Docs/Tasarim.md`, `Docs/Ajanlar.md` (Notlar hariç) | Claude |
 | `Assets/Scripts/Core/**` (`HashiBoard` kuralları, `ScoreKeeper` puan/kombo — saf C#) | Claude |
-| `Assets/LevelGenerator/**` (çözücü, üretici, zorluk ölçer, `PuzzleSet` veri tipi ve asset'i, generator menüleri ve doğrulaması) | Claude |
+| `Assets/LevelGenerator/**` (generator sahnesi, çözücü, üretici, zorluk ölçer, `PuzzleSet` veri tipi ve asset'i, generator menüleri ve doğrulaması; bkz. `Docs/LevelGenerator.md`) | Claude |
 | `Assets/Scripts/Game/**` (`GameEvents`, `GameConfig`, kayıt, akış) | Claude |
 | `Assets/Scripts/GameManager.cs`, `Assets/Scripts/Cell.cs` | Claude |
 | `Assets/Prefabs/Cell.prefab` | Claude (Antigravity'nin `CellFeedback` bileşenini Claude ekler, bkz. §4.5) |
@@ -247,3 +247,5 @@ sonraki turda bunları kullanır.
 - 2026-12-16 — Claude: Antigravity düzeltmesi derlendi; Play'de gerçek hücre ve test hücresi en fazla 0.220 birim sallanıp 0'a döndü (3x3'te ~±20 px, 5x5'te ~±11 px). `Alata-Regular SDF.asset` Play sırasında yine kendiliğinden değişti (dinamik atlas); commit edilmedi.
 - 2026-12-16 — Claude: sahne boş.
 - 2026-12-16 — Claude: Generator `Assets/LevelGenerator/` altına taşındı (Scripts, Editor, Data); `PuzzleDifficulty` artık `PuzzleSet.cs`'te, isim alanı aynı (`NumberLink`), UI kodu değişmedi.
+- 2026-12-16 — Claude: Generator sahnesi `Assets/LevelGenerator/LevelGenerator.unity` eklendi (Claude'un; build listesinde değil); "Uret ve Kaydet" menüsü kaldırıldı, kayıt yalnız sahneden. Önizleme `Cell.prefab`'ı kullanır, prefab değişmedi.
+- 2026-12-16 — Claude: `Assets/Resources/Alata-Regular SDF.asset` static atlasa çevrildi (ASCII + Türkçe harfler, 117 karakter; î Û û “ ” 1024 atlasa sığmadı). Play'de artık değişmez. Yeni metin eklenirse karakterin atlasta olduğu kontrol edilmeli.
