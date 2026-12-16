@@ -168,7 +168,11 @@
   - Dokunma: eşiği geçmeyen basış. Basış kutunun kendisindeyse bir şey olmaz;
     değilse köprü çizgisine en fazla `bridgeTapTolerance` (0.4 aralık) uzaklıktaki
     en yakın köprü silinir (iki paralel köprü arası 1 aralık, alanlar çakışmaz).
-  - UI (ör. Atla) üstünde başlayan basış tahtaya gitmez.
+  - UI (ör. Atla) üstünde başlayan basış tahtaya gitmez. Kutular hiçbir zaman UI
+    girdisi yakalamaz: `Cell.prefab`'ın Canvas'ında `GraphicRaycaster` yok, sayı
+    yazısında Raycast Target kapalı (2026-12-16; önceden sayısı görünen kutunun
+    üstünden başlayan basış UI sayılıp düşüyordu). Doğrulama:
+    `Tools/NumberLink/Dogrula/Kutu Girdisi (Play)`.
   - Geçiş (0.5 sn) sırasında tahta girdisi ve Atla yok sayılır.
   - Kayıt her ekle/sil/çözüm/atla sonrası yazılır; çözümde sıradaki bulmaca
     hemen kaydedilir (bekleme sırasında kapanırsa oradan devam eder).
@@ -219,3 +223,6 @@ S16, S17.
   histerezis, 0.38/0.26 yapışma, bırakmada kilitli hedef, üçüncü köprüde ret.
 - 2026-12-16 — Claude: Sürükleme görüntüsü (önizleme renkleri, yapışma, çift çizgi,
   köprü belirme/silme animasyonları) §3'e işlendi.
+- 2026-12-16 — Claude: Telefon testi Sorun 1 düzeltildi: kutunun üstünden başlayan
+  sürükleme UI sayılıp düşüyordu (sayı yazısı Raycast Target + kutu Canvas'ında
+  GraphicRaycaster). İkisi de kaldırıldı; Atla UI olarak kalır (§3).

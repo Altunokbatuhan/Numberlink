@@ -293,3 +293,4 @@ Sıralar:
   CellFeedback sallanma 0.20 sn / 2 salınım. Sürükleme hissi (B) üç commit'te: girdi mantığı,
   UI (Antigravity), görüntü (DragPreview + köprü animasyonları). Doğrulama:
   `Dogrula/Surukleme (Play)` 104/104, `Oyun Akisi` geçti. Sahne boş.
+- 2026-12-16 — Claude: `Cell.prefab`'tan Canvas `GraphicRaycaster` kaldırıldı, sayı yazısında Raycast Target kapatıldı (telefonda kutunun üstünden sürükleme başlamıyordu). Kutulara UI girdisi gereken bir öğe eklenirse tahta girdisini engeller; eklemeden önce Claude'a sor. Yeni doğrulama: `Dogrula/Kutu Girdisi (Play)`. Sahne değişmedi; sahne boş.
