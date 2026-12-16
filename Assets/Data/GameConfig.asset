@@ -19,9 +19,18 @@ MonoBehaviour:
   multiplierStepPercent: 10
   multiplierMaxPercent: 200
   nextPuzzleDelay: 0.5
-  tapMaxDistancePixels: 20
+  tapMaxDistancePixels: 8
+  tapMaxDistanceMm: 3
   bridgeTapTolerance: 0.4
-  dragMinCells: 0.5
+  pressRadiusCells: 0.5
+  cellGuardCells: 0.25
+  directionStartCells: 0.09
+  directionStartMm: 1.5
+  directionSwitchRatio: 1.5
+  snapEnterCells: 0.38
+  snapEnterMm: 4
+  snapExitCells: 0.26
+  deadEndMaxCells: 0.35
   boardBandBottom: 0.2
   boardBandTop: 0.8
   boardSideMargin: 0.04

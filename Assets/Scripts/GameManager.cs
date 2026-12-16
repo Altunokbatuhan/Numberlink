@@ -32,9 +32,18 @@ public class GameManager : MonoBehaviour
     private Rect _fittedSafeArea;
     private Vector2Int _fittedScreen;
 
-    private bool _pressing;
+    // Sürükleme durumu (Docs/Tasarim.md §3). Kural durumu anında değişir; görüntü bunu izler.
+    private enum DragPhase { None, Pressed, Dragging }   // Pressed: dokunma/sürükleme kararı verilmedi
+    private DragPhase _phase;
     private Vector2 _pressScreen;
-    private int _pressCell = -1;   // basılan ada hücresi (r * n + c) ya da -1
+    private bool _pressTouch;          // dokunmatik basış (eşik mm), değilse fare (eşik px)
+    private int _pressCell = -1;       // tutulan ada hücresi (r * n + c) ya da -1
+    private bool _dragStartedRaised;   // DragStarted yayınlandı (DragEnded borcu var)
+    private int _dir = -1;             // kilitli yön (Dirs indeksi) ya da -1
+    private float _along;              // kilitli yönde basıştan ilerleme (dünya birimi)
+    private Vector2Int _dirTarget = new Vector2Int(-1, -1);   // kilitli yöndeki ilk ada
+    private AddOutcome _dirOutcome;    // o hedefe eklemenin kural sonucu (Added = geçerli)
+    private bool _snapped;             // önizleme hedefe yapışık
 
     public PuzzleDef CurrentPuzzle => _puzzle;
     public HashiBoard Board => _board;
@@ -47,6 +56,7 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        Input.multiTouchEnabled = false;   // ikinci parmak sürüklemeyi bozmasın
         _camera = Camera.main;
         _highlightSprite.gameObject.SetActive(false);
         _setHash = _puzzles.Fingerprint();
@@ -95,6 +105,7 @@ public class GameManager : MonoBehaviour
         if (_cells != null)
             foreach (var cell in _cells) if (cell != null) Destroy(cell.gameObject);
 
+        AbortDrag();
         _puzzle = _puzzles.puzzles[id];
         _board = new HashiBoard(N, _puzzle.clues);
         if (bridges != null && !SaveSystem.ApplyBridges(_board, bridges))
@@ -124,8 +135,7 @@ public class GameManager : MonoBehaviour
         FitCamera();
 
         IsTransitioning = false;
-        _pressing = false;
-        _highlightSprite.gameObject.SetActive(false);
+        UpdateHighlight();
         Save(_puzzle.id, true);
         GameEvents.RaisePuzzleStarted(_puzzle.id, _puzzle.difficulty);
     }
@@ -159,22 +169,29 @@ public class GameManager : MonoBehaviour
 
     // ---------- Girdi ----------
 
+    /// Doğrulama: true iken Update fareyi/dokunmayı okumaz; girdi yalnızca Press/Drag/Release ile gelir
+    /// (kareler ilerlerken basılı tutulan sürüklemeyi taklit etmek için).
+    public bool SuppressPointerPolling { get; set; }
+
+    /// Sürükleme önizlemesi ekranda mı.
+    public bool PreviewShown => _highlightSprite.gameObject.activeSelf;
+
     private void Update()
     {
         if (_puzzle == null) return;
         if (Screen.width != _fittedScreen.x || Screen.height != _fittedScreen.y || Screen.safeArea != _fittedSafeArea) FitCamera();
+        if (SuppressPointerPolling) return;
 
         if (Input.GetMouseButtonDown(0))
         {
             if (!PointerOverUI()) Press(Input.mousePosition);
         }
-        else if (_pressing && Input.GetMouseButton(0))
+        else if (_phase != DragPhase.None)
         {
-            Drag(Input.mousePosition);
-        }
-        else if (_pressing && Input.GetMouseButtonUp(0))
-        {
-            Release(Input.mousePosition);
+            // Bırakma noktası yön/uzunluk için kullanılmaz (parmak kalkarken kayma); düğme bırakılmadan
+            // kaybolursa (odak kaybı) da bırakma sayılır.
+            if (Input.GetMouseButton(0)) Drag(Input.mousePosition);
+            else Release(Input.mousePosition);
         }
     }
 
@@ -187,55 +204,172 @@ public class GameManager : MonoBehaviour
 
     private Vector2 ScreenToWorld(Vector2 screen) => _camera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -_camera.transform.position.z));
 
+    private static float PixelsPerMm => (Screen.dpi > 0f ? Screen.dpi : 160f) / 25.4f;
+    private float WorldPerPixel => 2f * _camera.orthographicSize / Mathf.Max(1, _camera.pixelHeight);   // ScreenToWorld ile aynı ölçek
+    private float MmToWorld(float mm) => mm * PixelsPerMm * WorldPerPixel;
+    private float TapThresholdPixels => _pressTouch ? _config.tapMaxDistanceMm * PixelsPerMm : _config.tapMaxDistancePixels;
+    private float DirectionStart => Mathf.Max(_config.directionStartCells * Pitch, MmToWorld(_config.directionStartMm));
+    private float SnapEnter => Mathf.Max(_config.snapEnterCells * Pitch, MmToWorld(_config.snapEnterMm));
+    private float SnapExit => Mathf.Min(_config.snapExitCells * Pitch, SnapEnter);
+    private float CellHalf => _config.cellGuardCells * Pitch;
+
     public void Press(Vector2 screen)
     {
         if (IsTransitioning) return;
-        _pressing = true;
+        AbortDrag();
+        _phase = DragPhase.Pressed;
         _pressScreen = screen;
-        // Sürüklemeyi başlatmak için hücrenin biraz dışı da sayılır (parmak payı).
-        _pressCell = CellAt(ScreenToWorld(screen), _cellSize / 2f + _cellGap * 0.25f);
-        if (_pressCell >= 0)
-        {
-            _highlightSprite.size = new Vector2(_highlightSize.x, 0f);
-            _highlightSprite.transform.position = CellWorld(_pressCell / N, _pressCell % N);
-            _highlightSprite.gameObject.SetActive(true);
-        }
+        _pressTouch = Input.touchCount > 0;
+        Vector2 world = ScreenToWorld(screen);
+        _pressCell = CellAt(world, _config.pressRadiusCells * Pitch);
+        // Kutunun kendisine basış hemen "tutuldu"dur (orada dokunma köprü silmez).
+        if (_pressCell >= 0 && CellAt(world, CellHalf) == _pressCell) RaiseDragStarted();
+        UpdateHighlight();
     }
 
     public void Drag(Vector2 screen)
     {
-        if (_pressCell < 0 || IsTransitioning) return;
-        Vector2 delta = ScreenToWorld(screen) - ScreenToWorld(_pressScreen);
-        int dir = DominantDir(delta);
-        float length = Mathf.Abs(dir % 2 == 0 ? delta.x : delta.y);
-        var target = Neighbor(_pressCell / N, _pressCell % N, dir);
-        if (target.x >= 0) length = Mathf.Min(length, (Mathf.Abs(target.x - _pressCell / N) + Mathf.Abs(target.y - _pressCell % N)) * Pitch);
-        _highlightSprite.size = new Vector2(_highlightSize.x, length);
-        _highlightSprite.transform.eulerAngles = new Vector3(0f, 0f, -90f + 90f * dir);
+        if (_phase == DragPhase.None || IsTransitioning) return;
+        if (_phase == DragPhase.Pressed)
+        {
+            if ((screen - _pressScreen).magnitude <= TapThresholdPixels) return;
+            _phase = DragPhase.Dragging;   // karar geri dönmez: bu hareket artık dokunma olamaz
+            if (_pressCell >= 0) RaiseDragStarted();
+        }
+        if (_pressCell >= 0) Steer(ScreenToWorld(screen) - ScreenToWorld(_pressScreen));
+        UpdateHighlight();
     }
 
     public void Release(Vector2 screen)
     {
-        _pressing = false;
-        _highlightSprite.gameObject.SetActive(false);
-        if (IsTransitioning) return;
+        if (_phase == DragPhase.None) return;
+        if (IsTransitioning) { AbortDrag(); return; }
+        // Ara kare gelmeden bırakıldıysa bırakma noktası tek sürükleme adımıdır.
+        if (_phase == DragPhase.Pressed) Drag(screen);
 
-        Vector2 world = ScreenToWorld(screen);
-        if ((screen - _pressScreen).magnitude <= _config.tapMaxDistancePixels)
+        int r = _pressCell / N, c = _pressCell % N;
+        if (_phase == DragPhase.Pressed)
         {
-            // Dokunma: hücrenin üstünde değilse en yakın köprüyü sil.
-            if (CellAt(world, _cellSize / 2f) >= 0) return;
-            if (BridgeAt(world, out var a, out var b)) RemoveBridge(a.x, a.y, b.x, b.y);
+            // Dokunma: basış kutunun kendisinde değilse en yakın köprüyü siler.
+            EndDrag(false);
+            Vector2 world = ScreenToWorld(_pressScreen);
+            if (CellAt(world, CellHalf) < 0 && BridgeAt(world, out var a, out var b)) RemoveBridge(a.x, a.y, b.x, b.y);
             return;
         }
 
-        if (_pressCell < 0) return;
-        Vector2 delta = world - ScreenToWorld(_pressScreen);
-        int dir = DominantDir(delta);
-        if (Mathf.Abs(dir % 2 == 0 ? delta.x : delta.y) < _config.dragMinCells * Pitch) return;
+        if (_pressCell >= 0 && _snapped)
+        {
+            var to = _dirTarget;
+            EndDrag(false);
+            AddBridge(r, c, to.x, to.y);
+        }
+        else if (_pressCell >= 0 && _dirTarget.x >= 0 && _dirOutcome != AddOutcome.Added && _along >= SnapEnter)
+        {
+            // Kural dışı hedefe yeterince çekildi: denenir, ret geri bildirimi verilir.
+            var to = _dirTarget;
+            EndDrag(false);
+            AddBridge(r, c, to.x, to.y);
+        }
+        else EndDrag(true);   // iptal: köprü silinmez, eklenmez
+    }
+
+    /// Kilitli yönü ve yapışmayı günceller. delta: basış noktasından parmağa (dünya).
+    private void Steer(Vector2 delta)
+    {
+        if (delta.magnitude < DirectionStart) { SetDirection(-1); return; }   // başlangıca dönüş
+        float ax = Mathf.Abs(delta.x), ay = Mathf.Abs(delta.y);
+        if (_dir < 0) SetDirection(DominantDir(delta));
+        else
+        {
+            bool horizontal = _dir % 2 == 0;
+            float locked = horizontal ? ax : ay, other = horizontal ? ay : ax;
+            if (other >= _config.directionSwitchRatio * locked) SetDirection(DominantDir(delta));
+            else SetDirection(horizontal ? (delta.x >= 0 ? 0 : 2) : (delta.y >= 0 ? 1 : 3));
+        }
+        _along = Vector2.Dot(delta, (Vector2)Dirs[_dir]);
+        if (_dirTarget.x < 0 || _dirOutcome != AddOutcome.Added) return;
+        if (!_snapped && _along >= SnapEnter) Snap(true);
+        else if (_snapped && _along < SnapExit) Snap(false);
+    }
+
+    private void SetDirection(int dir)
+    {
+        if (dir == _dir) return;
+        if (_snapped) Snap(false);
+        _dir = dir;
+        _along = 0f;
+        _dirTarget = dir < 0 ? new Vector2Int(-1, -1) : Neighbor(_pressCell / N, _pressCell % N, dir);
+        _dirOutcome = _dirTarget.x < 0 ? AddOutcome.NotNeighbors
+            : _board.Check(_pressCell / N, _pressCell % N, _dirTarget.x, _dirTarget.y);
+    }
+
+    private void Snap(bool on)
+    {
+        if (on == _snapped) return;
+        _snapped = on;
         int r = _pressCell / N, c = _pressCell % N;
-        var to = Neighbor(r, c, dir);
-        if (to.x >= 0) AddBridge(r, c, to.x, to.y);
+        if (on) GameEvents.RaiseDragSnapped(r, c, _dirTarget.x, _dirTarget.y, _board.BridgeCount(r, c, _dirTarget.x, _dirTarget.y) + 1);
+        else GameEvents.RaiseDragUnsnapped(r, c, _dirTarget.x, _dirTarget.y);
+    }
+
+    private void RaiseDragStarted()
+    {
+        if (_dragStartedRaised) return;
+        _dragStartedRaised = true;
+        GameEvents.RaiseDragStarted(_pressCell / N, _pressCell % N);
+    }
+
+    /// Sürüklemeyi kapatır: [DragUnsnapped] → [DragCancelled] → DragEnded (yalnızca tutulduysa).
+    private void EndDrag(bool cancelled)
+    {
+        if (_phase == DragPhase.None) return;
+        if (_snapped) Snap(false);
+        if (_dragStartedRaised)
+        {
+            int r = _pressCell / N, c = _pressCell % N;
+            if (cancelled) GameEvents.RaiseDragCancelled(r, c);
+            GameEvents.RaiseDragEnded(r, c);
+        }
+        _phase = DragPhase.None;
+        _dragStartedRaised = false;
+        _pressCell = -1;
+        _dir = -1;
+        _along = 0f;
+        _dirTarget = new Vector2Int(-1, -1);
+        UpdateHighlight();
+    }
+
+    /// Bulmaca değişirken ya da geçişte süren sürüklemeyi iptal sırasıyla kapatır.
+    private void AbortDrag()
+    {
+        if (_phase == DragPhase.None || _puzzle == null || _board == null) { _phase = DragPhase.None; return; }
+        EndDrag(true);
+    }
+
+    /// Önizleme: dokunma eşiği geçilmeden görünmez; kutunun kenarından parmağı birebir izler,
+    /// yapışınca hedefe uzanır; komşusuz ya da kural dışı yönde kısa kalır.
+    private void UpdateHighlight()
+    {
+        bool visible = _phase == DragPhase.Dragging && _pressCell >= 0 && _dir >= 0;
+        _highlightSprite.gameObject.SetActive(visible);
+        if (!visible) return;
+        _highlightSprite.transform.position = CellWorld(_pressCell / N, _pressCell % N);
+        _highlightSprite.transform.eulerAngles = new Vector3(0f, 0f, -90f + 90f * _dir);
+        _highlightSprite.size = new Vector2(_highlightSize.x, PreviewLength);
+    }
+
+    /// Önizlemenin kutu merkezinden uzunluğu (dünya birimi).
+    public float PreviewLength
+    {
+        get
+        {
+            if (_dir < 0 || _pressCell < 0) return 0f;
+            float tip = CellHalf + Mathf.Max(0f, _along);
+            if (_dirTarget.x < 0 || _dirOutcome != AddOutcome.Added)
+                return Mathf.Min(tip, CellHalf + _config.deadEndMaxCells * Pitch);
+            float full = (Mathf.Abs(_dirTarget.x - _pressCell / N) + Mathf.Abs(_dirTarget.y - _pressCell % N)) * Pitch;
+            return _snapped ? full : Mathf.Min(tip, full);
+        }
     }
 
     private static int DominantDir(Vector2 d) =>
@@ -310,7 +444,11 @@ public class GameManager : MonoBehaviour
                 GameEvents.RaiseBridgeRejected(r1, c1, BridgeRejectReason.Crossing);
                 GameEvents.RaiseBridgeRejected(r2, c2, BridgeRejectReason.Crossing);
                 break;
-            // AlreadyMax: sessiz. NotNeighbors: olmaz (Neighbor ile bulunur).
+            case AddOutcome.AlreadyMax:
+                GameEvents.RaiseBridgeRejected(r1, c1, BridgeRejectReason.AlreadyMax);
+                GameEvents.RaiseBridgeRejected(r2, c2, BridgeRejectReason.AlreadyMax);
+                break;
+            // NotNeighbors: olmaz (Neighbor ile bulunur).
         }
     }
 

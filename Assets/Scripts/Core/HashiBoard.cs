@@ -136,20 +136,34 @@ namespace NumberLink.Core
             }
         }
 
+        /// TryAdd'in sonucu, tahtayı değiştirmeden (önizleme için).
+        public AddOutcome Check(int r1, int c1, int r2, int c2) => Evaluate(r1, c1, r2, c2, out _, out _, out _);
+
+        private AddOutcome Evaluate(int r1, int c1, int r2, int c2, out int l, out bool fromZero, out bool toZero)
+        {
+            fromZero = toZero = false;
+            l = FindLink(r1, c1, r2, c2);
+            if (l < 0) return AddOutcome.NotNeighbors;
+            if (counts[l] >= MaxBridges) return AddOutcome.AlreadyMax;
+            fromZero = remaining[Island(r1, c1)] == 0;
+            toZero = remaining[Island(r2, c2)] == 0;
+            if (fromZero || toZero) return AddOutcome.ZeroCell;
+            if (counts[l] == 0 && CrossesExisting(l)) return AddOutcome.Crossing;
+            return AddOutcome.Added;
+        }
+
         public AddResult TryAdd(int r1, int c1, int r2, int c2)
         {
-            int l = FindLink(r1, c1, r2, c2);
-            if (l < 0) return new AddResult { Outcome = AddOutcome.NotNeighbors };
-            if (counts[l] >= MaxBridges) return new AddResult { Outcome = AddOutcome.AlreadyMax, Count = counts[l] };
+            var outcome = Evaluate(r1, c1, r2, c2, out int l, out bool fromZero, out bool toZero);
+            switch (outcome)
+            {
+                case AddOutcome.NotNeighbors: return new AddResult { Outcome = outcome };
+                case AddOutcome.AlreadyMax: return new AddResult { Outcome = outcome, Count = counts[l] };
+                case AddOutcome.ZeroCell: return new AddResult { Outcome = outcome, Count = counts[l], FromIsZero = fromZero, ToIsZero = toZero };
+                case AddOutcome.Crossing: return new AddResult { Outcome = outcome, Count = 0 };
+            }
 
             int from = Island(r1, c1), to = Island(r2, c2);
-            bool fromZero = remaining[from] == 0, toZero = remaining[to] == 0;
-            if (fromZero || toZero)
-                return new AddResult { Outcome = AddOutcome.ZeroCell, Count = counts[l], FromIsZero = fromZero, ToIsZero = toZero };
-
-            if (counts[l] == 0 && CrossesExisting(l))
-                return new AddResult { Outcome = AddOutcome.Crossing, Count = 0 };
-
             counts[l]++;
             remaining[from]--;
             remaining[to]--;

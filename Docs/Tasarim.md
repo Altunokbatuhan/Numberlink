@@ -88,7 +88,7 @@
 ### 2.6 Ayarlanabilir sayılar
 
 - Tüm sayılar (taban puanlar, çarpan adımı, çarpan tavanı, kombo açık/kapalı,
-  dokunma eşiği, köprü dokunma toleransı, en kısa sürükleme, yeni bulmaca bekleme
+  dokunma eşikleri, köprü dokunma toleransı, sürükleme eşikleri (§3), yeni bulmaca bekleme
   süresi, zorluk deseni, tahta bandı) **tek bir ScriptableObject**'te
   (`GameConfig`) durur ve Inspector'dan değiştirilir. Kodda sabit sayı olmaz.
 
@@ -117,7 +117,8 @@
 ## 3. Kontrol
 
 - **Sürükle** (hücreden komşu hücreye) = köprü ekle: 0→1→2. 2'den sonra sürükleme
-  hiçbir şey değiştirmez. (Eski kodda 2'den sonra 0'a dönüyordu; kaldırılır.)
+  köprüyü değiştirmez; iki uç yumuşakça reddedilir (`AlreadyMax`, 2026-12-16).
+  (Eski kodda 2'den sonra 0'a dönüyordu; kaldırılır.)
 - **Köprüye dokun** = o iki hücre arasındaki bağlantıyı tamamen sil (çift köprü de
   tek dokunuşta gider).
 - **Sayısı 0 olan uca köprü eklenmez:** sayısı 0 olan uç görsel olarak sallanır;
@@ -129,13 +130,34 @@
 - Sayı artık eksiye düşemez; eski "yanlış" (kırmızı) hücre durumu gereksizleşir.
 - Uygulama (Adım H):
   - Hücrede **kalan** köprü sayısı yazar; 0 olunca hücre tamamlanmış rengine döner.
-  - Sürükleme, basılan hücreden en az `dragMinCells` (0.5) aralık baskın yönde
-    gidince o yöndeki ilk adaya köprü ekler. Basış hücrenin biraz dışından da
-    (aralığın ¼'ü) başlar.
-  - Dokunma: `tapMaxDistancePixels` (20 px) içinde kalan basış. Hücrenin üstündeyse
-    bir şey olmaz; değilse köprü çizgisine en fazla `bridgeTapTolerance` (0.4
-    aralık) uzaklıktaki en yakın köprü silinir (iki paralel köprü arası 1 aralık,
-    alanlar çakışmaz).
+  - Sürükleme hissi (2026-12-16, B seçeneği; değerler `GameConfig`, aralık = hücre
+    aralığı, mm `Screen.dpi` ile):
+    - **Tutma:** en yakın kutu merkezine ±`pressRadiusCells` (0.5) içinde basış o
+      kutuyu tutar; bitişik kutular arasında ölü bölge yok. Kutunun kendisine
+      (±`cellGuardCells`, 0.25) basış hemen "tutuldu"dur.
+    - **Dokunma mı sürükleme mi:** hareket dokunmatikte `tapMaxDistanceMm` (3 mm),
+      farede `tapMaxDistancePixels` (8 px) eşiğini **bir kez** geçerse o hareket
+      sürüklemedir; geri dönmez. Başlangıca dönüp bırakmak yalnızca iptaldir, asla
+      köprü silmez.
+    - **Yön:** basıştan max(`directionStartCells` 0.09, `directionStartMm` 1.5 mm)
+      uzaklaşınca baskın eksen kilitlenir. Diğer eksene geçmek için o eksen
+      `directionSwitchRatio` (1.5 kat ≈ 56°) büyük olmalı. Bu mesafenin içine
+      dönünce yön çözülür.
+    - **Yapışma:** kilitli yönde max(`snapEnterCells` 0.38, `snapEnterMm` 4 mm)
+      ilerleyince önizleme o yöndeki ilk kutuya yapışır (hedefe varmak gerekmez,
+      uzak kutuda da). `snapExitCells` (0.26) altına inince bırakır.
+    - **Bırakma:** yön ve yapışma bırakma noktasından yeniden hesaplanmaz
+      (parmak kalkarken kayma etkisiz). Yapışıksa köprü kurulur. Kural dışı hedefe
+      (sıfır, kesişme, zaten 2) eşiği geçip bırakmak denemedir: ret geri bildirimi.
+      Aksi hâlde iptal.
+    - **Önizleme:** dokunma eşiği geçilmeden görünmez; kutunun kenarından başlayıp
+      parmağı birebir izler (yumuşatma yok); yapışınca hedefe uzanır. Komşusuz ya
+      da kural dışı yönde kenardan en fazla `deadEndMaxCells` (0.35) uzar.
+    - `Input.multiTouchEnabled = false`: ikinci parmak sürüklemeyi bozmaz.
+    - Doğrulama: `Tools/NumberLink/Dogrula/Surukleme (Play)`.
+  - Dokunma: eşiği geçmeyen basış. Basış kutunun kendisindeyse bir şey olmaz;
+    değilse köprü çizgisine en fazla `bridgeTapTolerance` (0.4 aralık) uzaklıktaki
+    en yakın köprü silinir (iki paralel köprü arası 1 aralık, alanlar çakışmaz).
   - UI (ör. Atla) üstünde başlayan basış tahtaya gitmez.
   - Geçiş (0.5 sn) sırasında tahta girdisi ve Atla yok sayılır.
   - Kayıt her ekle/sil/çözüm/atla sonrası yazılır; çözümde sıradaki bulmaca
@@ -182,3 +204,6 @@ S16, S17.
   gelmez, ilk rekorda bildirim yok, HUD kuralları, %60 tahta bandı).
 - 2026-12-16 — Claude: Üretici kalite filtresi, yeni desen, ilk 6 bulmaca boyutu
   işlendi; 30 bulmaca kaydedildi. Adım H/I: kontrol ve akış uygulandı (§3).
+- 2026-12-16 — Claude: Sürükleme hissi (B seçeneği) girdi mantığı §3'e işlendi:
+  ±0.5 tutma alanı, geri dönmeyen dokunma/sürükleme kararı, yön kilidi ve
+  histerezis, 0.38/0.26 yapışma, bırakmada kilitli hedef, üçüncü köprüde ret.
