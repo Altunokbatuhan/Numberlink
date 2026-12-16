@@ -79,7 +79,7 @@ Assembly: proje `.asmdef` kullanmıyor; her şey `Assembly-CSharp` içinde.
 namespace NumberLink
 {
     // PuzzleDifficulty { Easy, Medium, Hard }: Assets/LevelGenerator/Scripts/PuzzleSet.cs (aynı isim alanı)
-    public enum BridgeRejectReason { ZeroCell, Crossing }
+    public enum BridgeRejectReason { ZeroCell, Crossing, AlreadyMax }
 
     // Hücre kök objesi (Cell) bunu uygular.
     public interface IGridCell { int Row { get; } int Column { get; } }
@@ -100,6 +100,13 @@ namespace NumberLink
         public static event Action<int, int, int, int, int> BridgeAdded;   // fromRow, fromCol, toRow, toCol, bridgeCount (1|2)
         public static event Action<int, int, int, int> BridgeRemoved;      // fromRow, fromCol, toRow, toCol
         public static event Action<int, PuzzleDifficulty> PuzzleSkipped;   // puzzleId, difficulty
+
+        // Sürükleme (§4.7; yalnızca görüntü/ses için)
+        public static event Action<int, int> DragStarted;                  // row, col
+        public static event Action<int, int, int, int, int> DragSnapped;   // fromRow, fromCol, toRow, toCol, bridgeCount (1|2)
+        public static event Action<int, int, int, int> DragUnsnapped;      // fromRow, fromCol, toRow, toCol
+        public static event Action<int, int> DragCancelled;                // row, col
+        public static event Action<int, int> DragEnded;                    // row, col
 
         // UI → mantık
         public static event Action SkipRequested;
@@ -136,7 +143,7 @@ namespace NumberLink
 | `ComboChanged` | `int streak, float multiplier, bool comboEnabled` | Seri değişince ve yüklemede. `multiplier` yalnız gösterim içindir (kombo kapalıyken 1). `comboEnabled` = `GameConfig` ayarı. |
 | `CellCompleted` | `int row, int col` | Bir hücrenin kalan sayısı 0'a indiği an. |
 | `CellReopened` | `int row, int col` | Köprü silinince kalan sayısı 0'dan çıkan hücre için. |
-| `BridgeRejected` | `int row, int col, BridgeRejectReason reason` | Köprü eklenemediğinde, **sallanacak her hücre için ayrı ayrı**: `ZeroCell` → sayısı 0 olan uç(lar); `Crossing` → iki uç da. |
+| `BridgeRejected` | `int row, int col, BridgeRejectReason reason` | Köprü eklenemediğinde, **sallanacak her hücre için ayrı ayrı**: `ZeroCell` → sayısı 0 olan uç(lar); `Crossing` → iki uç da; `AlreadyMax` (üçüncü köprü denemesi) → iki uç da. |
 | `PuzzleStarted` | `int puzzleId, PuzzleDifficulty difficulty` | Yeni bulmaca ekrana geldiğinde ve yüklemede. |
 | `PuzzleSolved` | `int puzzleId, PuzzleDifficulty difficulty, int gained, float nextPuzzleDelay` | Bulmacanın son köprüsü konduğu an. `nextPuzzleDelay` = `PuzzleStarted`'a kalan süre (sn). |
 | `ComboReset` | `int lostStreak` | "Atla" seriyi sıfırladığında (seri zaten 0 ise yayınlanmaz). |
@@ -170,6 +177,7 @@ namespace NumberLink
   değiştiyse] → [`ScoreChanged(0, 0)`, puan değiştiyse] → `PuzzleStarted`.
   Seri ve puan zaten 0 ise yalnızca `PuzzleStarted` yayınlanır. `[S15]`
 - **Köprü silme:** `BridgeRemoved` → her iki uç için gerekirse `CellReopened`.
+- **Sürükleme:** §4.7.
 
 ### 4.4 Ek olaylar
 
@@ -199,6 +207,29 @@ sonraki turda bunları kullanır.
   karakterler atlasta henüz yok, TTF'ten çalışma anında eklenir. TTF'in
   Türkçe glifleri içerdiği doğrulanmalı.
 - Ses: `SfxPlayer` (HUD üzerinde), 5 WAV `Assets/UI/Audio/`.
+- `Input.multiTouchEnabled = false` (GameManager, 2026-12-16): ikinci parmak
+  sürüklemeyi bozmaz.
+
+### 4.7 Sürükleme olayları (2026-12-16)
+
+Yalnızca görüntü ve ses içindir. Kural durumu bu olaylardan önce ve bağımsız
+değişir; UI bunlara göre hiçbir kural kararı vermez. Hücre: basılan kutu
+(row, col); hedef: kilitli yöndeki ilk kutu.
+
+| Olay | Ne zaman |
+|------|----------|
+| `DragStarted(row, col)` | Kutu tutuldu: basış kutunun kendisinin üstündeyse **basınca**; kutunun yakınındaysa (basma alanı ±0.5 aralık) hareket dokunma eşiğini geçince. Hareket dokunma kalırsa ve basış kutunun üstünde değilse hiç yayınlanmaz (o dokunma köprü silmedir). |
+| `DragSnapped(from…, to…, bridgeCount)` | "Tuttu": önizleme geçerli bir hedefe yapıştı. `bridgeCount` = bırakılırsa oluşacak köprü sayısı (1 ya da 2). Kural dışı hedefte (çapraz, 0, zaten 2) yayınlanmaz. |
+| `DragUnsnapped(from…, to…)` | "Bıraktı": yapışma bozuldu. Her `DragSnapped`'ın **tam bir** eşi vardır; köprü kurulurken de `DragEnded`'dan hemen önce yayınlanır. |
+| `DragCancelled(row, col)` | "İptal": sürükleme köprü denenmeden bitti (başlangıca dönüp bırakma, kısa çekme, komşusuz yön, bulmaca değişimi). Köprü silmez. |
+| `DragEnded(row, col)` | Tutma bitti, her sonuçta. Her `DragStarted`'ın **tam bir** eşi vardır. |
+
+Sıralar:
+- Köprü kuruldu: `DragUnsnapped` → `DragEnded` → `BridgeAdded` → (§4.3 köprü ekleme / çözüm sırası).
+- Kural dışı hedefte bırakma: `DragEnded` → `BridgeRejected` (uç başına).
+- İptal: [`DragUnsnapped`, yapışıksa] → `DragCancelled` → `DragEnded`.
+- Kutunun üstüne dokunma (sürüklemeden): `DragStarted` → `DragEnded`.
+- Bulmaca değişirken (Atla, çözüm sonrası yükleme) süren sürükleme iptal sırasıyla kapanır.
 
 ## 5. Açık sorular (bu belgeye ait)
 
@@ -249,3 +280,8 @@ sonraki turda bunları kullanır.
 - 2026-12-16 — Claude: Generator `Assets/LevelGenerator/` altına taşındı (Scripts, Editor, Data); `PuzzleDifficulty` artık `PuzzleSet.cs`'te, isim alanı aynı (`NumberLink`), UI kodu değişmedi.
 - 2026-12-16 — Claude: Generator sahnesi `Assets/LevelGenerator/LevelGenerator.unity` eklendi (Claude'un; build listesinde değil); "Uret ve Kaydet" menüsü kaldırıldı, kayıt yalnız sahneden. Önizleme `Cell.prefab`'ı kullanır, prefab değişmedi.
 - 2026-12-16 — Claude: `Assets/Resources/Alata-Regular SDF.asset` static atlasa çevrildi (ASCII + Türkçe harfler, 117 karakter; î Û û “ ” 1024 atlasa sığmadı). Play'de artık değişmez. Yeni metin eklenirse karakterin atlasta olduğu kontrol edilmeli.
+- 2026-12-16 — Claude: Sürükleme hissi turu (B seçeneği) başladı. Sözleşmeye
+  §4.7 sürükleme olayları (`DragStarted`, `DragSnapped`, `DragUnsnapped`,
+  `DragCancelled`, `DragEnded`) ve `BridgeRejectReason.AlreadyMax` eklendi.
+  Antigravity'den istek: `SfxPlayer` ve `CellFeedback`'i bu olaylarla güncelle
+  (istek metni bu turun Antigravity çağrısında).
