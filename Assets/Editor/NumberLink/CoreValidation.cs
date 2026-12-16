@@ -293,5 +293,67 @@ namespace NumberLink.EditorTools
 
             return Finish("Puan");
         }
+
+        [MenuItem("Tools/NumberLink/Dogrula/Sira")]
+        public static string RunSequence()
+        {
+            failures = new List<string>(); total = 0;
+            const string pattern = "KKKOOZKOZKOOZKOZKOOZKOZKOOZKOZ";
+            var diff = new PuzzleDifficulty[30];
+            for (int i = 0; i < 30; i++) diff[i] = GameConfig.DifficultyOf(pattern[i]);   // kayıtlı set gibi: id = ilk sıra
+
+            Check("desen 10/12/8", System.Linq.Enumerable.Count(pattern, ch => ch == 'K') == 10
+                && System.Linq.Enumerable.Count(pattern, ch => ch == 'O') == 12 && System.Linq.Enumerable.Count(pattern, ch => ch == 'Z') == 8);
+            var cfg = ScriptableObject.CreateInstance<GameConfig>();
+            Check("GameConfig deseni", cfg.difficultyPattern == pattern && cfg.PatternLength == 30);
+            Object.DestroyImmediate(cfg);
+
+            // İlk oynanış: hepsi çözülürse 0..29 sırayla gelir.
+            var q = new PuzzleSequence(pattern, diff, new System.Random(1));
+            q.StartFresh();
+            bool inOrder = true;
+            for (int i = 0; i < 30; i++) { int id = q.Next(); if (id != i) inOrder = false; q.Finish(id, false); }
+            Check("ilk oynanis set sirasiyla", inOrder);
+            Check("desen basa doner", q.PatternIndex == 29);
+
+            // Kuyruk boşalınca yeniden doldurulur; zorluk desene uyar; art arda aynı bulmaca yok.
+            bool diffOk = true, noRepeat = true; int last = 29;
+            var seen = new HashSet<int>();
+            for (int i = 0; i < 300; i++)
+            {
+                int id = q.Next();
+                if (diff[id] != GameConfig.DifficultyOf(pattern[q.PatternIndex])) diffOk = false;
+                if (id == last) noRepeat = false;
+                if (i < 30) seen.Add(id);
+                q.Finish(id, false); last = id;
+            }
+            Check("yeniden dolumda zorluk desene uyar", diffOk);
+            Check("art arda ayni bulmaca gelmez", noRepeat);
+            Check("ikinci turda 30 bulmacanin hepsi", seen.Count == 30);
+
+            // Atlanan kendi kuyruğunun sonuna gider.
+            q = new PuzzleSequence(pattern, diff, new System.Random(2));
+            q.StartFresh();
+            int first = q.Next();                 // 0 (K)
+            q.Finish(first, true);
+            var easy = q.Queue(PuzzleDifficulty.Easy);
+            Check("atlanan kuyruk sonunda", easy[easy.Count - 1] == first && easy.Count == 10);
+            int second = q.Next();
+            Check("atlanandan sonra baskasi", second == 1);
+
+            // Kuyrukta yalnız son oynanan varsa o gelir (başkası yok).
+            q = new PuzzleSequence("K", new[] { PuzzleDifficulty.Easy }, new System.Random(3));
+            q.StartFresh();
+            int only = q.Next(); q.Finish(only, true);
+            Check("tek bulmaca tekrar gelebilir", q.Next() == only);
+
+            // Geri yükleme
+            q = new PuzzleSequence(pattern, diff, new System.Random(4));
+            q.Restore(5, 4, new List<int> { 6, 9 }, new List<int> { 7 }, new List<int> { 8 });
+            int r1 = q.Next();
+            Check("geri yukleme deseni surdurur", q.PatternIndex == 6 && r1 == 6);
+
+            return Finish("Sira");
+        }
     }
 }
