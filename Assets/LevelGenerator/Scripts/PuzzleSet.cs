@@ -38,6 +38,20 @@ namespace NumberLink
         public int PatternLength => difficultyPattern.Length;
         public PuzzleDifficulty DifficultyAt(int index) => DifficultyOf(difficultyPattern[index]);
 
+        /// Setin içeriğinden (sıra, boyut, zorluk, sayılar) kısa bir iz. Kayıt, set değişince temiz başlar.
+        public string Fingerprint()
+        {
+            uint h = 2166136261;
+            void Add(int v) { unchecked { h = (h ^ (uint)v) * 16777619; } }
+            foreach (char ch in difficultyPattern ?? "") Add(ch);
+            foreach (var p in puzzles)
+            {
+                Add(p.size); Add((int)p.difficulty);
+                foreach (int c in p.clues) Add(c);
+            }
+            return h.ToString("x8");
+        }
+
         public static PuzzleDifficulty DifficultyOf(char c) =>
             c == 'K' ? PuzzleDifficulty.Easy : c == 'O' ? PuzzleDifficulty.Medium : PuzzleDifficulty.Hard;
     }

@@ -27,6 +27,7 @@ public class GameManager : MonoBehaviour
     private Cell[] _cells;
     private ScoreKeeper _score;
     private PuzzleSequence _sequence;
+    private string _setHash;
     private Camera _camera;
     private Rect _fittedSafeArea;
     private Vector2Int _fittedScreen;
@@ -48,7 +49,8 @@ public class GameManager : MonoBehaviour
     {
         _camera = Camera.main;
         _highlightSprite.gameObject.SetActive(false);
-        Begin(SaveSystem.Load(_puzzles.Count, _puzzles.PatternLength));
+        _setHash = _puzzles.Fingerprint();
+        Begin(SaveSystem.Load(_puzzles.Count, _puzzles.PatternLength, _setHash));
     }
 
     /// Kaydı siler ve ilk oynanıştan başlar (geliştirme menüsü kullanır).
@@ -385,6 +387,7 @@ public class GameManager : MonoBehaviour
     {
         var data = new SaveData
         {
+            setHash = _setHash,
             puzzleId = puzzleId,
             patternIndex = _sequence.PatternIndex,
             lastPlayedId = _sequence.LastPlayedId,

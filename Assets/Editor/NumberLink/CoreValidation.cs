@@ -126,13 +126,34 @@ namespace NumberLink.EditorTools
             };
             Check("kesisen kayit reddedilir", !SaveSystem.ApplyBridges(HashiBoard.Parse(".2./1.1/.2."), crossing));
 
-            // PlayerPrefs: bozuk kayıt silinir, null döner
-            string old = PlayerPrefs.HasKey(SaveSystem.Key) ? PlayerPrefs.GetString(SaveSystem.Key) : null;
-            PlayerPrefs.SetString(SaveSystem.Key, "{{{");
-            Check("bozuk PlayerPrefs temiz baslar", SaveSystem.Load(count, pattern) == null && !PlayerPrefs.HasKey(SaveSystem.Key));
-            SaveSystem.Save(d);
-            Check("PlayerPrefs gidis-donus", SaveSystem.Load(count, pattern)?.record == 900);
-            if (old != null) PlayerPrefs.SetString(SaveSystem.Key, old); else PlayerPrefs.DeleteKey(SaveSystem.Key);
+            // Bulmaca seti değişince kayıt geçersiz (temiz başlar)
+            d.setHash = "aaaa1111";
+            Check("ayni set kabul", SaveSystem.Deserialize(SaveSystem.Serialize(d), count, pattern, "aaaa1111") != null);
+            Check("set degisti reddedilir", SaveSystem.Deserialize(SaveSystem.Serialize(d), count, pattern, "bbbb2222") == null);
+            var set = ScriptableObject.CreateInstance<PuzzleSet>();
+            set.puzzles.Add(new PuzzleDef { size = 3, clues = new[] { 1, 0, 1, 0, 0, 0, 0, 0, 0 } });
+            string h1 = set.Fingerprint();
+            set.puzzles[0].clues[2] = 2;
+            Check("set izi icerikle degisir", h1 != set.Fingerprint() && h1.Length == 8);
+            Object.DestroyImmediate(set);
+
+            // PlayerPrefs: gerçek oyun kaydına dokunmamak için ayrı anahtar
+            string gameSave = PlayerPrefs.GetString(SaveSystem.GameKey, null);
+            SaveSystem.Key = SaveSystem.GameKey + ".Test";
+            try
+            {
+                PlayerPrefs.SetString(SaveSystem.Key, "{{{");
+                Check("bozuk PlayerPrefs temiz baslar", SaveSystem.Load(count, pattern) == null && !PlayerPrefs.HasKey(SaveSystem.Key));
+                SaveSystem.Save(d);
+                Check("PlayerPrefs gidis-donus", SaveSystem.Load(count, pattern, "aaaa1111")?.record == 900);
+                Check("PlayerPrefs set degisti temiz baslar", SaveSystem.Load(count, pattern, "bbbb2222") == null && !PlayerPrefs.HasKey(SaveSystem.Key));
+            }
+            finally
+            {
+                PlayerPrefs.DeleteKey(SaveSystem.Key);
+                SaveSystem.Key = SaveSystem.GameKey;
+            }
+            Check("oyun kaydina dokunulmadi", PlayerPrefs.GetString(SaveSystem.GameKey, null) == gameSave);
 
             return Finish("Kayit");
         }

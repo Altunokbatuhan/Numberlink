@@ -16,6 +16,7 @@ namespace NumberLink
     public class SaveData
     {
         public int version;   // 0 = sürümsüz/eski; Serialize yazarken CurrentVersion koyar
+        public string setHash;   // PuzzleSet.Fingerprint(); set değişince kayıt geçersiz
         public int puzzleId = -1;
         public List<SavedBridge> bridges = new List<SavedBridge>();
         public int seriesScore;
@@ -45,7 +46,9 @@ namespace NumberLink
     public static class SaveSystem
     {
         public const int CurrentVersion = 1;
-        public const string Key = "NumberLink.Save";
+        public const string GameKey = "NumberLink.Save";
+        /// Oyun GameKey'i kullanır; doğrulama testleri geçici olarak başka anahtara çevirir.
+        public static string Key = GameKey;
 
         public static string Serialize(SaveData data)
         {
@@ -53,19 +56,20 @@ namespace NumberLink
             return JsonUtility.ToJson(data);
         }
 
-        /// Geçersizse null.
-        public static SaveData Deserialize(string json, int puzzleCount, int patternLength)
+        /// Geçersizse null. setHash null değilse kayıt aynı bulmaca setine ait olmalı.
+        public static SaveData Deserialize(string json, int puzzleCount, int patternLength, string setHash = null)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
             SaveData d;
             try { d = JsonUtility.FromJson<SaveData>(json); }
             catch (Exception) { return null; }
-            return IsValid(d, puzzleCount, patternLength) ? d : null;
+            return IsValid(d, puzzleCount, patternLength, setHash) ? d : null;
         }
 
-        public static bool IsValid(SaveData d, int puzzleCount, int patternLength)
+        public static bool IsValid(SaveData d, int puzzleCount, int patternLength, string setHash = null)
         {
             if (d == null || d.version != CurrentVersion) return false;
+            if (setHash != null && d.setHash != setHash) return false;
             if (d.puzzleId < -1 || d.puzzleId >= puzzleCount) return false;
             if (d.lastPlayedId < -1 || d.lastPlayedId >= puzzleCount) return false;
             if (d.seriesScore < 0 || d.streak < 0 || d.record < d.seriesScore) return false;
@@ -90,13 +94,16 @@ namespace NumberLink
             return true;
         }
 
-        public static SaveData Load(int puzzleCount, int patternLength)
+        public static SaveData Load(int puzzleCount, int patternLength, string setHash = null)
         {
             if (!PlayerPrefs.HasKey(Key)) return null;
-            var d = Deserialize(PlayerPrefs.GetString(Key), puzzleCount, patternLength);
+            string json = PlayerPrefs.GetString(Key);
+            var d = Deserialize(json, puzzleCount, patternLength, setHash);
             if (d == null)
             {
-                Debug.LogWarning("[SaveSystem] Kayit gecersiz ya da eski; temiz baslaniyor.");
+                bool setChanged = setHash != null && Deserialize(json, puzzleCount, patternLength) != null;
+                Debug.LogWarning(setChanged ? "[SaveSystem] Bulmaca seti degismis; eski kayit silindi, temiz baslaniyor."
+                                            : "[SaveSystem] Kayit gecersiz ya da eski; temiz baslaniyor.");
                 PlayerPrefs.DeleteKey(Key);
             }
             return d;
