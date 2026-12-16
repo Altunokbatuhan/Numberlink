@@ -1251,11 +1251,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NumberLink.UI.SfxPlayer
   _audioSource: {fileID: 1559196631846415803}
   _volume: 0.8
+  _voicePoolSize: 8
   _cellCompleteClip: {fileID: 8300000, guid: 9b17a60c1515d40c4931d0f9aeee488d, type: 3}
   _bridgeAddClip: {fileID: 8300000, guid: d57e262e173b5453d961dd1cb491e40d, type: 3}
   _bridgeRemoveClip: {fileID: 8300000, guid: 97f180cd050c84967ab9346144e31e83, type: 3}
   _puzzleSolvedClip: {fileID: 8300000, guid: ae80193648ecb4731b8b946ca6c2ea9a, type: 3}
   _recordBrokenClip: {fileID: 8300000, guid: ce3931e173b394a10b5e32b723737bd4, type: 3}
+  _dragSnapClip: {fileID: 8300000, guid: 049a55973c2a74856a4b6de10eb30fa8, type: 3}
+  _bridgeRejectClip: {fileID: 8300000, guid: d8f93e88a7ffd4c00b23d2251828bf72, type: 3}
+  _pitchRandomRange: 0.03
+  _doubleBridgePitchMultiplier: 1.122462
+  _bridgeRemovePitchMultiplier: 0.85
+  _alreadyMaxVolumeScale: 0.631
+  _cellCompleteDelay: 0.04
 --- !u!1 &6366971035915473613
 GameObject:
   m_ObjectHideFlags: 0

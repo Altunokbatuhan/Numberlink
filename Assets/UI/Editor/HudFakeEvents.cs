@@ -204,7 +204,10 @@ namespace NumberLink.UI.Editor
         }
 
         [MenuItem("Tools/NumberLink/UI/Test/Bridge Added (0,0 -> 0,1)", false, 60)]
-        private static void MenuBridgeAdded() => BridgeAdded();
+        private static void MenuBridgeAdded() => BridgeAdded(0, 0, 0, 1, 1);
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Added x2 (0,0 -> 0,1)", false, 61)]
+        private static void MenuBridgeAddedDouble() => BridgeAdded(0, 0, 0, 1, 2);
 
         public static void BridgeAdded(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1, int bridgeCount = 1)
         {
@@ -218,7 +221,7 @@ namespace NumberLink.UI.Editor
             Debug.Log($"[HudFakeEvents] BridgeAdded -> ({fromRow},{fromCol}) -> ({toRow},{toCol}), count={clampedCount}");
         }
 
-        [MenuItem("Tools/NumberLink/UI/Test/Bridge Removed (0,0 -> 0,1)", false, 61)]
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Removed (0,0 -> 0,1)", false, 62)]
         private static void MenuBridgeRemoved() => BridgeRemoved();
 
         public static void BridgeRemoved(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1)
@@ -232,7 +235,7 @@ namespace NumberLink.UI.Editor
             Debug.Log($"[HudFakeEvents] BridgeRemoved -> ({fromRow},{fromCol}) -> ({toRow},{toCol})");
         }
 
-        [MenuItem("Tools/NumberLink/UI/Test/Cell Completed (0,0)", false, 62)]
+        [MenuItem("Tools/NumberLink/UI/Test/Cell Completed (0,0)", false, 63)]
         private static void MenuCellCompleted() => CellCompleted();
 
         public static void CellCompleted(int row = 0, int col = 0)
@@ -246,11 +249,14 @@ namespace NumberLink.UI.Editor
             Debug.Log($"[HudFakeEvents] CellCompleted -> ({row},{col})");
         }
 
-        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected ZeroCell (0,0)", false, 63)]
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected ZeroCell (0,0)", false, 64)]
         private static void MenuBridgeRejectedZeroCell() => BridgeRejected(0, 0, BridgeRejectReason.ZeroCell);
 
-        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected Crossing (0,0)", false, 64)]
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected Crossing (0,0)", false, 65)]
         private static void MenuBridgeRejectedCrossing() => BridgeRejected(0, 0, BridgeRejectReason.Crossing);
+
+        [MenuItem("Tools/NumberLink/UI/Test/Bridge Rejected AlreadyMax (0,0)", false, 66)]
+        private static void MenuBridgeRejectedAlreadyMax() => BridgeRejected(0, 0, BridgeRejectReason.AlreadyMax);
 
         public static void BridgeRejected(int row = 0, int col = 0, BridgeRejectReason reason = BridgeRejectReason.ZeroCell)
         {
@@ -263,8 +269,85 @@ namespace NumberLink.UI.Editor
             Debug.Log($"[HudFakeEvents] BridgeRejected -> ({row},{col}), reason={reason}");
         }
 
-        [MenuItem("Tools/NumberLink/UI/Test/Spawn Test Cell (0,0)", false, 70)]
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Started (0,0)", false, 70)]
+        private static void MenuDragStarted() => DragStarted(0, 0);
+
+        public static void DragStarted(int row = 0, int col = 0)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseDragStarted(row, col);
+            Debug.Log($"[HudFakeEvents] DragStarted -> ({row},{col})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Snapped 1 (0,0 -> 0,1)", false, 71)]
+        private static void MenuDragSnapped1() => DragSnapped(0, 0, 0, 1, 1);
+
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Snapped 2 (0,0 -> 0,1)", false, 72)]
+        private static void MenuDragSnapped2() => DragSnapped(0, 0, 0, 1, 2);
+
+        public static void DragSnapped(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1, int bridgeCount = 1)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            int clampedCount = Mathf.Clamp(bridgeCount, 1, 2);
+            GameEvents.RaiseDragSnapped(fromRow, fromCol, toRow, toCol, clampedCount);
+            Debug.Log($"[HudFakeEvents] DragSnapped -> ({fromRow},{fromCol}) -> ({toRow},{toCol}), bridgeCount={clampedCount}");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Unsnapped (0,0 -> 0,1)", false, 73)]
+        private static void MenuDragUnsnapped() => DragUnsnapped(0, 0, 0, 1);
+
+        public static void DragUnsnapped(int fromRow = 0, int fromCol = 0, int toRow = 0, int toCol = 1)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseDragUnsnapped(fromRow, fromCol, toRow, toCol);
+            Debug.Log($"[HudFakeEvents] DragUnsnapped -> ({fromRow},{fromCol}) -> ({toRow},{toCol})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Cancelled (0,0)", false, 74)]
+        private static void MenuDragCancelled() => DragCancelled(0, 0);
+
+        public static void DragCancelled(int row = 0, int col = 0)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseDragCancelled(row, col);
+            Debug.Log($"[HudFakeEvents] DragCancelled -> ({row},{col})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Drag Ended (0,0)", false, 75)]
+        private static void MenuDragEnded() => DragEnded(0, 0);
+
+        public static void DragEnded(int row = 0, int col = 0)
+        {
+            if (!EnsurePlayMode())
+            {
+                return;
+            }
+
+            GameEvents.RaiseDragEnded(row, col);
+            Debug.Log($"[HudFakeEvents] DragEnded -> ({row},{col})");
+        }
+
+        [MenuItem("Tools/NumberLink/UI/Test/Spawn Test Cell (0,0)", false, 80)]
         private static void MenuSpawnTestCell() => SpawnTestCell(0, 0);
+
+        [MenuItem("Tools/NumberLink/UI/Test/Spawn Test Cell (0,1)", false, 81)]
+        private static void MenuSpawnTestCellTarget() => SpawnTestCell(0, 1);
 
         public static GameObject SpawnTestCell(int row = 0, int col = 0)
         {
@@ -314,7 +397,7 @@ namespace NumberLink.UI.Editor
             return root;
         }
 
-        [MenuItem("Tools/NumberLink/UI/Test/Clear Test Cells", false, 71)]
+        [MenuItem("Tools/NumberLink/UI/Test/Clear Test Cells", false, 82)]
         public static void ClearTestCells()
         {
             if (!EnsurePlayMode())

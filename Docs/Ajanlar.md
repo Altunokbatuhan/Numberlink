@@ -285,3 +285,6 @@ Sıralar:
   `DragCancelled`, `DragEnded`) ve `BridgeRejectReason.AlreadyMax` eklendi.
   Antigravity'den istek: `SfxPlayer` ve `CellFeedback`'i bu olaylarla güncelle
   (istek metni bu turun Antigravity çağrısında).
+- 2026-12-16 — Claude: sahne bende (Sesleri Uret + HUD Kur ve sürükleme Play denemesi için).
+- 2026-12-16 — Antigravity: Sürükleme hissi turu (B seçeneği) kapsamında Assets/UI/ altında SfxGenerator (drag_snap.wav, bridge_reject.wav), SfxPlayer (perde izolasyonlu ses havuzu, ±%3 rastgele perde, çift köprü +2 yarım ton, silme ×0.85, AlreadyMax kısık red ve 40 ms gecikmeli CellCompleted), HudPrefabBuilder klip bağlantıları, CellFeedback (tutma/yapışma/40 ms gecikmeli pop/200 ms 2 salınımlı yumuşak sallanma, birleştirilebilir kanallar) ve HudFakeEvents test menüleri teslim edildi; Claude'dan istek: derleme kontrolü yap, Sesleri Uret + HUD Kur çalıştır, Assets/Prefabs/Cell.prefab üstündeki CellFeedback._shakeDuration (0.20) ve _shakeOscillations (2) değerlerini güncelle ve Play modunda ses + hücre animasyonlarını doğrula.
+  (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)

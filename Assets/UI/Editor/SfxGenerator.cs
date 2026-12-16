@@ -18,6 +18,8 @@ namespace NumberLink.UI.Editor
         public const string BridgeRemovePath = AudioFolder + "/bridge_remove.wav";
         public const string PuzzleSolvedPath = AudioFolder + "/puzzle_solved.wav";
         public const string RecordBrokenPath = AudioFolder + "/record_broken.wav";
+        public const string DragSnapPath = AudioFolder + "/drag_snap.wav";
+        public const string BridgeRejectPath = AudioFolder + "/bridge_reject.wav";
 
         private const int SampleRate = 44100;
         private const int Channels = 1;
@@ -33,9 +35,11 @@ namespace NumberLink.UI.Editor
             WriteWav(CellCompletePath, SynthesizeCellComplete());
             WriteWav(PuzzleSolvedPath, SynthesizePuzzleSolved());
             WriteWav(RecordBrokenPath, SynthesizeRecordBroken());
+            WriteWav(DragSnapPath, SynthesizeDragSnap());
+            WriteWav(BridgeRejectPath, SynthesizeBridgeReject());
 
             AssetDatabase.Refresh();
-            Debug.Log("[SfxGenerator] 5 WAV ses dosyasi uretildi ve yenilendi: Assets/UI/Audio/ (cell_complete, bridge_add, bridge_remove, puzzle_solved, record_broken)");
+            Debug.Log("[SfxGenerator] 7 WAV ses dosyasi uretildi ve yenilendi: Assets/UI/Audio/ (cell_complete, bridge_add, bridge_remove, puzzle_solved, record_broken, drag_snap, bridge_reject)");
         }
 
         public static bool GenerateAllIfMissing()
@@ -55,7 +59,9 @@ namespace NumberLink.UI.Editor
                    File.Exists(GetFullPath(BridgeAddPath)) &&
                    File.Exists(GetFullPath(BridgeRemovePath)) &&
                    File.Exists(GetFullPath(PuzzleSolvedPath)) &&
-                   File.Exists(GetFullPath(RecordBrokenPath));
+                   File.Exists(GetFullPath(RecordBrokenPath)) &&
+                   File.Exists(GetFullPath(DragSnapPath)) &&
+                   File.Exists(GetFullPath(BridgeRejectPath));
         }
 
         // ~85 ms: soft warm marimba tap with slight upward lift
@@ -158,6 +164,76 @@ namespace NumberLink.UI.Editor
             return samples;
         }
 
+        // ~26 ms: short, solid, soft wooden "tik" (~ -9 dBFS)
+        private static float[] SynthesizeDragSnap()
+        {
+            float duration = 0.026f;
+            int count = Mathf.RoundToInt(duration * SampleRate);
+            float[] samples = new float[count];
+
+            double phaseBody = 0.0;
+            double phaseWood = 0.0;
+            double phaseTap = 0.0;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float pitchSettle = Mathf.Exp(-320f * t);
+                float bodyFreq = 760f + 220f * pitchSettle;
+                float woodFreq = bodyFreq * 2.12f;
+                float tapFreq = 2650f;
+
+                phaseBody += 2.0 * Math.PI * bodyFreq / SampleRate;
+                phaseWood += 2.0 * Math.PI * woodFreq / SampleRate;
+                phaseTap += 2.0 * Math.PI * tapFreq / SampleRate;
+
+                float envBody = SoftEnvelope(t, duration, attack: 0.0012f, release: 0.006f, decayRate: 115f);
+                float envWood = SoftEnvelope(t, duration, attack: 0.0010f, release: 0.005f, decayRate: 190f);
+                float envTap = SoftEnvelope(t, duration, attack: 0.0006f, release: 0.003f, decayRate: 420f);
+
+                double wave = Math.Sin(phaseBody) * envBody
+                    + 0.28 * Math.Sin(phaseWood) * envWood
+                    + 0.14 * Math.Sin(phaseTap) * envTap;
+
+                samples[i] = (float)wave;
+            }
+
+            // -9 dBFS ≈ 0.355
+            NormalizeAndDeclick(samples, targetPeak: 0.355f, edgeFadeSeconds: 0.001f);
+            return samples;
+        }
+
+        // ~68 ms: soft, muffled low-frequency "tok" (150-180 Hz, ~ -10 dBFS)
+        private static float[] SynthesizeBridgeReject()
+        {
+            float duration = 0.068f;
+            int count = Mathf.RoundToInt(duration * SampleRate);
+            float[] samples = new float[count];
+
+            double phase1 = 0.0;
+            double phase2 = 0.0;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)SampleRate;
+                float u = t / duration;
+                float freq = Mathf.Lerp(176f, 152f, u);
+
+                phase1 += 2.0 * Math.PI * freq / SampleRate;
+                phase2 += 2.0 * Math.PI * (freq * 2.0f) / SampleRate;
+
+                float env1 = SoftEnvelope(t, duration, attack: 0.004f, release: 0.022f, decayRate: 24f);
+                float env2 = SoftEnvelope(t, duration, attack: 0.003f, release: 0.016f, decayRate: 52f);
+
+                double wave = Math.Sin(phase1) * env1 + 0.14 * Math.Sin(phase2) * env2;
+                samples[i] = (float)wave;
+            }
+
+            // -10 dBFS ≈ 0.316
+            NormalizeAndDeclick(samples, targetPeak: 0.316f);
+            return samples;
+        }
+
         private static void AddSoftNote(
             float[] buffer,
             float startTime,
@@ -215,7 +291,7 @@ namespace NumberLink.UI.Editor
             return attackEnv * releaseEnv * decayEnv;
         }
 
-        private static void NormalizeAndDeclick(float[] samples, float targetPeak)
+        private static void NormalizeAndDeclick(float[] samples, float targetPeak, float edgeFadeSeconds = 0.002f)
         {
             if (samples == null || samples.Length == 0)
             {
@@ -241,8 +317,8 @@ namespace NumberLink.UI.Editor
                 }
             }
 
-            // Guarantee smooth zero edges at buffer boundaries (2 ms fade)
-            int edgeSamples = Mathf.Min(samples.Length / 4, Mathf.RoundToInt(0.002f * SampleRate));
+            // Guarantee smooth zero edges at buffer boundaries
+            int edgeSamples = Mathf.Min(samples.Length / 4, Mathf.RoundToInt(Mathf.Max(0.0005f, edgeFadeSeconds) * SampleRate));
             for (int i = 0; i < edgeSamples; i++)
             {
                 float fade = 0.5f * (1f - Mathf.Cos(Mathf.PI * i / (float)edgeSamples));

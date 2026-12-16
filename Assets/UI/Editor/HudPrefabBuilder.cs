@@ -520,6 +520,8 @@ namespace NumberLink.UI.Editor
             AssignObjectReference(sfxSo, "_bridgeRemoveClip", LoadAudioClip(SfxGenerator.BridgeRemovePath));
             AssignObjectReference(sfxSo, "_puzzleSolvedClip", LoadAudioClip(SfxGenerator.PuzzleSolvedPath));
             AssignObjectReference(sfxSo, "_recordBrokenClip", LoadAudioClip(SfxGenerator.RecordBrokenPath));
+            AssignObjectReference(sfxSo, "_dragSnapClip", LoadAudioClip(SfxGenerator.DragSnapPath));
+            AssignObjectReference(sfxSo, "_bridgeRejectClip", LoadAudioClip(SfxGenerator.BridgeRejectPath));
 
             sfxSo.ApplyModifiedPropertiesWithoutUndo();
         }
