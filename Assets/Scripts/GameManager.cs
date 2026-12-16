@@ -255,6 +255,18 @@ public class GameManager : MonoBehaviour
         if (IsTransitioning) { AbortDrag(); return; }
         // Ara kare gelmeden bırakıldıysa bırakma noktası tek sürükleme adımıdır.
         if (_phase == DragPhase.Pressed) Drag(screen);
+        // Hızlı fiske: parmak son ara kareden sonra da ilerler. Bırakma noktası yalnızca kilitli
+        // yöndeki ilerlemeyi sayar; yön değiştirmez, yapışmayı bırakmaz (kalkarken kayma etkisiz).
+        else if (_pressCell >= 0 && !_snapped)
+        {
+            Vector2 delta = ScreenToWorld(screen) - ScreenToWorld(_pressScreen);
+            if (_dir < 0) Steer(delta);
+            else
+            {
+                _along = Vector2.Dot(delta, (Vector2)Dirs[_dir]);
+                if (_dirTarget.x >= 0 && _dirOutcome == AddOutcome.Added && _along >= SnapEnter) Snap(true);
+            }
+        }
 
         int r = _pressCell / N, c = _pressCell % N;
         if (_phase == DragPhase.Pressed)

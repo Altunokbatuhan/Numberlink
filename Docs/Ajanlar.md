@@ -294,3 +294,4 @@ Sıralar:
   UI (Antigravity), görüntü (DragPreview + köprü animasyonları). Doğrulama:
   `Dogrula/Surukleme (Play)` 104/104, `Oyun Akisi` geçti. Sahne boş.
 - 2026-12-16 — Claude: `Cell.prefab`'tan Canvas `GraphicRaycaster` kaldırıldı, sayı yazısında Raycast Target kapatıldı (telefonda kutunun üstünden sürükleme başlamıyordu). Kutulara UI girdisi gereken bir öğe eklenirse tahta girdisini engeller; eklemeden önce Claude'a sor. Yeni doğrulama: `Dogrula/Kutu Girdisi (Play)`. Sahne değişmedi; sahne boş.
+- 2026-12-16 — Claude: Hızlı fiske kaybı düzeltildi (`GameManager.Release`: yapışmamış harekette bırakma noktasının kilitli yöndeki ilerlemesi sayılır; yön değişmez, yapışma bırakılmaz). Olay sözleşmesi değişmedi; böyle bir bırakmada `DragSnapped` hemen ardından `DragUnsnapped`/`BridgeAdded` ile aynı karede gelebilir. Sahne boş.

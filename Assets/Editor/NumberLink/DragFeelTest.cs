@@ -185,6 +185,17 @@ namespace NumberLink.EditorTools
             Release(W(pr.a) + D(perp) * 2f * P);
             Check(Count(pr) == 1, "birakma noktasi yok sayildi, kilitli hedefe kuruldu");
 
+            // Hızlı fiske (telefonda 40 ms): son ara kare eşiğin altında, parmak hedefte kalkar
+            Load(id); pr = ValidPair(1, 9);
+            Begin($"{tag} hizli fiske");
+            Press(W(pr.a)); Drag(W(pr.a) + D(pr.dir) * enter * 0.6f);
+            Check(!Field<bool>("_snapped"), "son ara karede yapismadi");
+            Release(W(pr.b));
+            Check(Count(pr) == 1, "birakma noktasindaki ilerleme sayildi, kopru kuruldu");
+            Press(W(pr.a)); Drag(W(pr.a) + D(pr.dir) * enter * 0.6f);
+            Release(W(pr.a) + D(perp) * 2f * P);
+            Check(Count(pr) == 1 && Total() == 1, "yana kalkis yon degistirmedi, iptal");
+
             // Uzak kutu
             Load(id); pr = ValidPair(2, 9);
             if (pr.dist >= 2)

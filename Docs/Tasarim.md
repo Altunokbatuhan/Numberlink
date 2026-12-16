@@ -147,7 +147,9 @@
       ilerleyince önizleme o yöndeki ilk kutuya yapışır (hedefe varmak gerekmez,
       uzak kutuda da). `snapExitCells` (0.26) altına inince bırakır.
     - **Bırakma:** yön ve yapışma bırakma noktasından yeniden hesaplanmaz
-      (parmak kalkarken kayma etkisiz). Yapışıksa köprü kurulur. Kural dışı hedefe
+      (parmak kalkarken kayma etkisiz); yalnızca yapışmamış harekette kilitli yöndeki
+      ilerleme sayılır (hızlı fiske: parmak son ara kareden sonra da ilerler,
+      2026-12-16). Yapışıksa köprü kurulur. Kural dışı hedefe
       (sıfır, kesişme, zaten 2) eşiği geçip bırakmak denemedir: ret geri bildirimi.
       Aksi hâlde iptal.
     - **Önizleme:** dokunma eşiği geçilmeden görünmez; kutunun kenarından başlayıp
@@ -226,3 +228,7 @@ S16, S17.
 - 2026-12-16 — Claude: Telefon testi Sorun 1 düzeltildi: kutunun üstünden başlayan
   sürükleme UI sayılıp düşüyordu (sayı yazısı Raycast Target + kutu Canvas'ında
   GraphicRaycaster). İkisi de kaldırıldı; Atla UI olarak kalır (§3).
+- 2026-12-16 — Claude: Telefon testi Sorun 2 düzeltildi: 40–60 ms fiskelerde parmak
+  son ara kareden hemen sonra kalkınca bırakma noktası işlenmiyor, son ara karedeki
+  ilerleme yapışma eşiğinin altında kalırsa köprü kayboluyordu (geçici günlükle
+  kesinleşti). Bırakmada kilitli yöndeki ilerleme sayılır (§3 Bırakma).
