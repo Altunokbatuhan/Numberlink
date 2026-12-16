@@ -512,15 +512,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e21bcd3fcc6282408d09d880ddd2e29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  hasGameFinished: 0
+  _config: {fileID: 11400000, guid: a3f3bae882f0c4556b0728f0f9d97874, type: 2}
+  _puzzles: {fileID: 11400000, guid: a56da591e83d84943bdbd8193deddb5c, type: 2}
   _cellPrefab: {fileID: 4598925029128531544, guid: a9f671c59bc86e64ca50e1b912ac46cc, type: 3}
   _bgSprite: {fileID: 187444502}
   _highlightSprite: {fileID: 1944996379}
   _highlightSize: {x: 1, y: 2}
-  _levelData:
-    row: 3
-    col: 3
-    data: 020000000200000000000000040000000700000004000000020000000300000002000000i
   _cellGap: 2
   _cellSize: 2
   _levelGap: 2
