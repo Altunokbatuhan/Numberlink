@@ -12,6 +12,9 @@ namespace NumberLink.UI
     {
         [Header("Bridge Rejected Shake")]
         [SerializeField, Min(0.05f)] private float _shakeDuration = 0.25f;
+        [Tooltip("Shake amplitude as a fraction of the cell SpriteRenderer width.")]
+        [SerializeField, Min(0f)] private float _shakeAmplitudeRatio = 0.12f;
+        [Tooltip("Fallback shake amplitude in local units when no SpriteRenderer is found.")]
         [SerializeField, Min(0f)] private float _shakeAmplitude = 0.14f;
         [SerializeField, Min(1f)] private float _shakeOscillations = 3f;
 
@@ -21,6 +24,7 @@ namespace NumberLink.UI
         [SerializeField] private float _completeRotationAngle = 7f;
 
         private IGridCell _gridCell;
+        private SpriteRenderer _spriteRenderer;
 
         private bool _baseTransformCached;
         private Vector3 _baseLocalPosition;
@@ -29,6 +33,7 @@ namespace NumberLink.UI
 
         private bool _isShaking;
         private float _shakeElapsed;
+        private float _activeShakeAmplitude;
 
         private bool _isCompleting;
         private float _completeElapsed;
@@ -37,12 +42,14 @@ namespace NumberLink.UI
         {
             CacheBaseTransform();
             ResolveGridCell();
+            ResolveSpriteRenderer();
         }
 
         private void OnEnable()
         {
             CacheBaseTransform();
             ResolveGridCell();
+            ResolveSpriteRenderer();
 
             GameEvents.BridgeRejected += HandleBridgeRejected;
             GameEvents.CellCompleted += HandleCellCompleted;
@@ -80,7 +87,7 @@ namespace NumberLink.UI
                 {
                     float t = _shakeElapsed / duration;
                     float damping = 1f - t;
-                    float offsetX = Mathf.Sin(t * _shakeOscillations * Mathf.PI * 2f) * damping * _shakeAmplitude;
+                    float offsetX = Mathf.Sin(t * _shakeOscillations * Mathf.PI * 2f) * damping * _activeShakeAmplitude;
                     transform.localPosition = _baseLocalPosition + new Vector3(offsetX, 0f, 0f);
                 }
             }
@@ -133,6 +140,51 @@ namespace NumberLink.UI
             _gridCell = GetComponentInParent<IGridCell>();
         }
 
+        private void ResolveSpriteRenderer()
+        {
+            if (_spriteRenderer != null)
+            {
+                return;
+            }
+
+            _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        }
+
+        private float ResolveShakeAmplitude()
+        {
+            ResolveSpriteRenderer();
+            if (_spriteRenderer != null && TryGetSpriteWidth(_spriteRenderer, out float width))
+            {
+                return width * Mathf.Max(0f, _shakeAmplitudeRatio);
+            }
+
+            return Mathf.Max(0f, _shakeAmplitude);
+        }
+
+        private bool TryGetSpriteWidth(SpriteRenderer spriteRenderer, out float width)
+        {
+            float localWidth = spriteRenderer.drawMode == SpriteDrawMode.Simple
+                ? (spriteRenderer.sprite != null ? spriteRenderer.sprite.bounds.size.x : 0f)
+                : spriteRenderer.size.x;
+
+            if (localWidth <= 0f)
+            {
+                width = 0f;
+                return false;
+            }
+
+            float scaleX = Mathf.Abs(_baseLocalScale.x);
+            Transform current = spriteRenderer.transform;
+            while (current != null && current != transform)
+            {
+                scaleX *= Mathf.Abs(current.localScale.x);
+                current = current.parent;
+            }
+
+            width = localWidth * scaleX;
+            return width > 0f;
+        }
+
         private bool IsOwnCell(int row, int col)
         {
             ResolveGridCell();
@@ -147,6 +199,7 @@ namespace NumberLink.UI
             }
 
             CacheBaseTransform();
+            _activeShakeAmplitude = ResolveShakeAmplitude();
             _shakeElapsed = 0f;
             _isShaking = true;
         }
