@@ -82,6 +82,153 @@ namespace NumberLink.EditorTools
             return Finish("Kurallar");
         }
 
+        // Kaba kuvvet: her bağlantıya 0..2 dener, sayıları ve kesişmeyi kontrol eder.
+        private static int BruteCount(HashiGraph g)
+        {
+            int n = g.Links.Length, found = 0;
+            var counts = new int[n];
+            int total = 1; for (int i = 0; i < n; i++) total *= 3;
+            for (int code = 0; code < total; code++)
+            {
+                int x = code;
+                for (int i = 0; i < n; i++) { counts[i] = x % 3; x /= 3; }
+                var rem = new int[g.IslandCount];
+                for (int i = 0; i < g.IslandCount; i++) rem[i] = g.Clues[g.IslandCell[i]];
+                bool ok = true;
+                for (int l = 0; l < n && ok; l++)
+                {
+                    rem[g.Links[l].A] -= counts[l]; rem[g.Links[l].B] -= counts[l];
+                    if (counts[l] > 0) foreach (int c in g.Crossings[l]) if (counts[c] > 0) ok = false;
+                }
+                for (int i = 0; i < rem.Length && ok; i++) if (rem[i] != 0) ok = false;
+                if (ok) found++;
+            }
+            return found;
+        }
+
+        [MenuItem("Tools/NumberLink/Dogrula/Cozucu")]
+        public static string RunSolver()
+        {
+            failures = new List<string>(); total = 0;
+
+            // Satır 0 en alt: [2,2,0, 4,7,4, 2,3,2] → tam 3 çözüm
+            var g = new HashiGraph(3, new[] { 2, 2, 0, 4, 7, 4, 2, 3, 2 });
+            var all = new List<int[]>();
+            Check("ornek tahta 3 cozum", HashiSolver.CountSolutions(g, 0, all) == 3 && all.Count == 3);
+            Check("ornek tahta kaba kuvvet 3", BruteCount(g) == 3);
+            Check("iki cozumde durur", HashiSolver.CountSolutions(g, 2) == 2 && !HashiSolver.IsUnique(g));
+            bool allValid = true;
+            foreach (var sol in all)
+            {
+                var b = new HashiBoard(3, new[] { 2, 2, 0, 4, 7, 4, 2, 3, 2 });
+                for (int l = 0; l < sol.Length; l++)
+                    for (int k = 0; k < sol[l]; k++)
+                    {
+                        var L = g.Links[l];
+                        if (b.TryAdd(L.CellA / 3, L.CellA % 3, L.CellB / 3, L.CellB % 3).Outcome != AddOutcome.Added) allValid = false;
+                    }
+                if (!b.IsSolved) allValid = false;
+            }
+            Check("bulunan cozumler HashiBoard'da gecerli", allValid);
+
+            // Kesişme sayılıyor mu: + şekli, ortada boşluk → 2 değil 0 çözüm ya da kesişmesiz olanlar
+            var plus = new HashiGraph(3, new[] { 0, 1, 0, 1, 0, 1, 0, 1, 0 });
+            Check("kesisme kaba kuvvetle ayni", HashiSolver.CountSolutions(plus, 0) == BruteCount(plus));
+
+            // Rastgele küçük tahtalar: çözücü = kaba kuvvet
+            var rng = new System.Random(12345);
+            int compared = 0, mismatches = 0;
+            for (int t = 0; t < 400; t++)
+            {
+                int size = 3 + rng.Next(2);
+                var clues = new int[size * size];
+                for (int i = 0; i < clues.Length; i++) clues[i] = rng.NextDouble() < 0.45 ? 1 + rng.Next(5) : 0;
+                var rg = new HashiGraph(size, clues);
+                if (rg.Links.Length > 12) continue;
+                compared++;
+                if (HashiSolver.CountSolutions(rg, 0) != BruteCount(rg)) mismatches++;
+            }
+            Check($"rastgele {compared} tahta kaba kuvvetle ayni", compared > 100 && mismatches == 0);
+
+            // Üretilen bulmacalar: tek çözüm, tek parça; zorluk ölçerin çözümü çözücününkiyle aynı
+            int gen = 0, bad = 0;
+            for (int seed = 1; seed <= 300; seed++)
+            {
+                var p = HashiGenerator.TryGenerate(3 + seed % 3, seed, GeneratorSettings.Default, out _);
+                if (p == null) continue;
+                gen++;
+                var pg = new HashiGraph(p.Size, p.Clues);
+                var sols = new List<int[]>();
+                if (HashiSolver.CountSolutions(pg, 0, sols) != 1 || !pg.IsConnected(sols[0])) { bad++; continue; }
+                for (int l = 0; l < sols[0].Length; l++) if (sols[0][l] != p.Rating.Solution[l]) { bad++; break; }
+                if (pg.Links.Length <= 12 && BruteCount(pg) != 1) bad++;
+            }
+            Check($"uretilen {gen} bulmaca tek cozum, tek parca, olcer ayni cozum", gen > 20 && bad == 0);
+
+            // Simetri anahtarı
+            var a = new[] { 1, 2, 0, 0, 0, 0, 0, 0, 3 };
+            var mirror = new[] { 0, 2, 1, 0, 0, 0, 3, 0, 0 };
+            Check("ayna kopyasi ayni anahtar", HashiGraph.CanonicalKey(3, a) == HashiGraph.CanonicalKey(3, mirror));
+            Check("farkli bulmaca farkli anahtar", HashiGraph.CanonicalKey(3, a) != HashiGraph.CanonicalKey(3, new[] { 1, 2, 0, 0, 0, 0, 0, 3, 0 }));
+
+            return Finish("Cozucu");
+        }
+
+        [MenuItem("Tools/NumberLink/Dogrula/Kayit")]
+        public static string RunSave()
+        {
+            failures = new List<string>(); total = 0;
+            const int count = 30, pattern = 30;
+
+            var d = new SaveData
+            {
+                puzzleId = 7, seriesScore = 420, streak = 2, record = 900, patternIndex = 5, lastPlayedId = 3,
+                easyQueue = new List<int> { 1, 2 }, mediumQueue = new List<int> { 10 }, hardQueue = new List<int> { 25, 26 },
+                bridges = new List<SavedBridge> { new SavedBridge { r1 = 0, c1 = 0, r2 = 0, c2 = 2, count = 2 } }
+            };
+            var back = SaveSystem.Deserialize(SaveSystem.Serialize(d), count, pattern);
+            Check("gidis-donus", back != null && back.puzzleId == 7 && back.seriesScore == 420 && back.streak == 2
+                && back.record == 900 && back.patternIndex == 5 && back.lastPlayedId == 3
+                && back.easyQueue.Count == 2 && back.hardQueue[1] == 26 && back.bridges.Count == 1 && back.bridges[0].count == 2);
+
+            Check("bos", SaveSystem.Deserialize("", count, pattern) == null);
+            Check("bozuk json", SaveSystem.Deserialize("{{{ bozuk", count, pattern) == null);
+            Check("json degil", SaveSystem.Deserialize("merhaba", count, pattern) == null);
+            Check("eski surum", SaveSystem.Deserialize(SaveSystem.Serialize(d).Replace("\"version\":1", "\"version\":0"), count, pattern) == null);
+            Check("surumsuz eski kayit", SaveSystem.Deserialize("{\"puzzleId\":3}", count, pattern) == null);
+
+            SaveData Mut(System.Action<SaveData> m) { var x = SaveSystem.Deserialize(SaveSystem.Serialize(d), count, pattern); m(x); return x; }
+            Check("bulmaca araligi", !SaveSystem.IsValid(Mut(x => x.puzzleId = 30), count, pattern));
+            Check("eksi puan", !SaveSystem.IsValid(Mut(x => x.seriesScore = -1), count, pattern));
+            Check("rekor < seri puani", !SaveSystem.IsValid(Mut(x => x.record = 100), count, pattern));
+            Check("seri 0 ama puan var", !SaveSystem.IsValid(Mut(x => x.streak = 0), count, pattern));
+            Check("desen araligi", !SaveSystem.IsValid(Mut(x => x.patternIndex = 30), count, pattern));
+            Check("kuyrukta gecersiz id", !SaveSystem.IsValid(Mut(x => x.mediumQueue.Add(99)), count, pattern));
+            Check("kuyrukta tekrar", !SaveSystem.IsValid(Mut(x => x.hardQueue.Add(1)), count, pattern));
+            Check("kopru sayisi 3", !SaveSystem.IsValid(Mut(x => x.bridges[0].count = 3), count, pattern));
+            Check("bos kayit gecerli", SaveSystem.Deserialize(SaveSystem.Serialize(new SaveData()), count, pattern) != null);
+
+            // Köprüleri tahtaya uygulama
+            Check("kopruler uygulanir", SaveSystem.ApplyBridges(HashiBoard.Parse("2.2/.../..."), d.bridges));
+            Check("uymayan kopru reddedilir", !SaveSystem.ApplyBridges(HashiBoard.Parse("1.1/.../..."), d.bridges));
+            var crossing = new List<SavedBridge>
+            {
+                new SavedBridge { r1 = 0, c1 = 1, r2 = 2, c2 = 1, count = 1 },
+                new SavedBridge { r1 = 1, c1 = 0, r2 = 1, c2 = 2, count = 1 }
+            };
+            Check("kesisen kayit reddedilir", !SaveSystem.ApplyBridges(HashiBoard.Parse(".2./1.1/.2."), crossing));
+
+            // PlayerPrefs: bozuk kayıt silinir, null döner
+            string old = PlayerPrefs.HasKey(SaveSystem.Key) ? PlayerPrefs.GetString(SaveSystem.Key) : null;
+            PlayerPrefs.SetString(SaveSystem.Key, "{{{");
+            Check("bozuk PlayerPrefs temiz baslar", SaveSystem.Load(count, pattern) == null && !PlayerPrefs.HasKey(SaveSystem.Key));
+            SaveSystem.Save(d);
+            Check("PlayerPrefs gidis-donus", SaveSystem.Load(count, pattern)?.record == 900);
+            if (old != null) PlayerPrefs.SetString(SaveSystem.Key, old); else PlayerPrefs.DeleteKey(SaveSystem.Key);
+
+            return Finish("Kayit");
+        }
+
         [MenuItem("Tools/NumberLink/Dogrula/Puan")]
         public static string RunScore()
         {
