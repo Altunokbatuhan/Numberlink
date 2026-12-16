@@ -16,22 +16,49 @@ namespace NumberLink.Core
 
     public struct GeneratorSettings
     {
-        public int MinIslandsExtra;   // en az Size + bu kadar ada
-        public float MaxIslandRatio;  // en fazla Size*Size * bu oran
+        public float MaxIslandRatio;  // en fazla Size*Size * bu oran (en az MinIslands + 1)
+        public bool RequireEdgeIslands; // dört kenar satır/sütununun her birinde en az bir ada
+        public float MaxDoubleRatio;  // çözümde çift köprülü bağlantıların oranı en fazla (1 = sınırsız)
         public float LoopChance;      // ağaç kurulduktan sonra ek bağlantı olasılığı
         public float DoubleChance;    // köprünün çift olma olasılığı
         public int MediumMinSteps;    // T1–T2 ile çözülse de bu kadar adım ve üstü → Orta (0 = kapalı)
 
         public static GeneratorSettings Default => new GeneratorSettings
         {
-            MinIslandsExtra = 1, MaxIslandRatio = 0.6f, LoopChance = 0.35f, DoubleChance = 0.45f, MediumMinSteps = 0
+            MaxIslandRatio = 0.6f, RequireEdgeIslands = true, MaxDoubleRatio = 0.7f,
+            LoopChance = 0.35f, DoubleChance = 0.45f, MediumMinSteps = 0
         };
     }
 
     /// Seed'li küçük üretici: tek parça bir çözüm kurar, sayıları çıkarır, tekilliği çözücüyle sınar.
     public static class HashiGenerator
     {
-        public enum Reject { None, TooFewIslands, NotUnique, Unrated }
+        public enum Reject { None, TooFewIslands, EmptyEdge, NotUnique, TooManyDoubles, Unrated }
+
+        /// En az ada sayısı: 3x3 → 5, 4x4 → 7, 5x5 → 9.
+        public static int MinIslands(int size) => 2 * size - 1;
+
+        /// Dört kenar satır/sütununun her birinde en az bir ada var mı.
+        public static bool HasEdgeIslands(int n, int[] clues)
+        {
+            bool bottom = false, top = false, left = false, right = false;
+            for (int i = 0; i < n; i++)
+            {
+                bottom |= clues[i] > 0;
+                top |= clues[(n - 1) * n + i] > 0;
+                left |= clues[i * n] > 0;
+                right |= clues[i * n + n - 1] > 0;
+            }
+            return bottom && top && left && right;
+        }
+
+        /// Çözümde köprü olan bağlantılar içinde çift köprülülerin oranı.
+        public static float DoubleRatio(int[] solution)
+        {
+            int used = 0, doubles = 0;
+            foreach (int b in solution) { if (b > 0) used++; if (b == 2) doubles++; }
+            return used == 0 ? 0f : (float)doubles / used;
+        }
 
         /// Bir aday üretir. Kabul edilmezse null ve sebep döner.
         public static GeneratedPuzzle TryGenerate(int size, int seed, GeneratorSettings s, out Reject reason)
@@ -40,13 +67,15 @@ namespace NumberLink.Core
             int[] clues = BuildConnectedLayout(size, rng, s);
             int islands = 0;
             foreach (int c in clues) if (c > 0) islands++;
-            if (islands < size + s.MinIslandsExtra) { reason = Reject.TooFewIslands; return null; }
+            if (islands < MinIslands(size)) { reason = Reject.TooFewIslands; return null; }
+            if (s.RequireEdgeIslands && !HasEdgeIslands(size, clues)) { reason = Reject.EmptyEdge; return null; }
 
             var g = new HashiGraph(size, clues);
             var sols = new List<int[]>(2);
             if (HashiSolver.CountSolutions(g, 2, sols) != 1) { reason = Reject.NotUnique; return null; }
             // Kurulan çözüm tek parça; tek çözüm o olmak zorunda. Yine de doğrula.
             if (!g.IsConnected(sols[0])) { reason = Reject.NotUnique; return null; }
+            if (DoubleRatio(sols[0]) > s.MaxDoubleRatio + 1e-6f) { reason = Reject.TooManyDoubles; return null; }
 
             var rating = DifficultyRater.Rate(g);
             if (!rating.Solved) { reason = Reject.Unrated; return null; }
@@ -78,7 +107,8 @@ namespace NumberLink.Core
             var used = new bool[n * n];          // köprü geçen hücre
             var islandList = new List<int>();
             var bridges = new Dictionary<long, int>(); // ada çifti → köprü sayısı
-            int target = rng.Next(n + s.MinIslandsExtra, Math.Max(n + s.MinIslandsExtra + 1, (int)(n * n * s.MaxIslandRatio) + 1));
+            int min = MinIslands(n);
+            int target = rng.Next(min, Math.Max(min + 1, (int)(n * n * s.MaxIslandRatio)) + 1);
 
             int start = rng.Next(n * n);
             island[start] = true; islandList.Add(start);

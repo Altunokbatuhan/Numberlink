@@ -19,4 +19,10 @@ MonoBehaviour:
   multiplierStepPercent: 10
   multiplierMaxPercent: 200
   nextPuzzleDelay: 0.5
+  difficultyPattern: KKKOOZKOZKOOZKOZKOOZKOZKOOZKOZ
   tapMaxDistancePixels: 20
+  bridgeTapTolerance: 0.4
+  dragMinCells: 0.5
+  boardBandBottom: 0.2
+  boardBandTop: 0.8
+  boardSideMargin: 0.04
