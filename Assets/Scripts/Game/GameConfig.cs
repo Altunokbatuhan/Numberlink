@@ -44,6 +44,26 @@ namespace NumberLink
         [Tooltip("Komşusuz ya da kural dışı yönde önizleme kutunun kenarından en fazla bu kadar aralık uzar.")]
         [Range(0f, 1f)] public float deadEndMaxCells = 0.35f;
 
+        [Header("Sürükleme görüntüsü (yalnızca görüntü; girdiyi bekletmez)")]
+        [Tooltip("Yapışmadan önce önizleme kalınlığı (aralık). Yapışınca gerçek köprü kalınlığına iner.")]
+        [Range(0.02f, 0.4f)] public float previewSearchThicknessCells = 0.12f;
+        [Range(0f, 1f)] public float previewSearchAlpha = 0.4f;
+        [Range(0f, 1f)] public float previewSnapAlpha = 0.85f;
+        [Tooltip("Kural dışı hedefte önizleme rengi (soluk mercan).")]
+        public Color previewInvalidColor = new Color(0.93f, 0.55f, 0.5f, 1f);
+        [Range(0f, 1f)] public float previewInvalidAlpha = 0.5f;
+        [Tooltip("Hedefe yapışma / bırakma geçişi (sn).")]
+        [Min(0f)] public float snapDuration = 0.1f;
+        [Tooltip("Yön değişince yeni çubuğun kenardan büyümesi (sn).")]
+        [Min(0f)] public float directionSwitchDuration = 0.06f;
+        [Tooltip("İptal ya da ret sonrası önizlemenin geri çekilmesi (sn).")]
+        [Min(0f)] public float cancelDuration = 0.1f;
+        [Tooltip("Köprünün oturması: kalınlık overshoot'tan 1'e (sn).")]
+        [Min(0f)] public float bridgeAddDuration = 0.11f;
+        [Min(1f)] public float bridgeAddOvershoot = 1.15f;
+        [Tooltip("Silinen köprünün incelip sönmesi (sn).")]
+        [Min(0f)] public float bridgeRemoveDuration = 0.11f;
+
         [Header("Tahta yerleşimi (güvenli alanın oranı; HUD bantları dışında)")]
         [Range(0f, 0.5f)] public float boardBandBottom = 0.2f;
         [Range(0.5f, 1f)] public float boardBandTop = 0.8f;

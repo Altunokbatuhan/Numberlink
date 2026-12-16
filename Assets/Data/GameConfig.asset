@@ -31,6 +31,17 @@ MonoBehaviour:
   snapEnterMm: 4
   snapExitCells: 0.26
   deadEndMaxCells: 0.35
+  previewSearchThicknessCells: 0.12
+  previewSearchAlpha: 0.4
+  previewSnapAlpha: 0.85
+  previewInvalidColor: {r: 0.93, g: 0.55, b: 0.5, a: 1}
+  previewInvalidAlpha: 0.5
+  snapDuration: 0.1
+  directionSwitchDuration: 0.06
+  cancelDuration: 0.1
+  bridgeAddDuration: 0.11
+  bridgeAddOvershoot: 1.15
+  bridgeRemoveDuration: 0.11
   boardBandBottom: 0.2
   boardBandTop: 0.8
   boardSideMargin: 0.04

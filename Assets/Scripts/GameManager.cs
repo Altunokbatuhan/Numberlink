@@ -44,6 +44,9 @@ public class GameManager : MonoBehaviour
     private Vector2Int _dirTarget = new Vector2Int(-1, -1);   // kilitli yöndeki ilk ada
     private AddOutcome _dirOutcome;    // o hedefe eklemenin kural sonucu (Added = geçerli)
     private bool _snapped;             // önizleme hedefe yapışık
+    private DragPreview _preview;      // önizlemenin görüntüsü (animasyonlu; kural tutmaz)
+    private Cell _hiddenSingleCell;    // çift önizlemede tek çizgisi gizlenen hücre
+    private bool _hiddenSingleH;
 
     public PuzzleDef CurrentPuzzle => _puzzle;
     public HashiBoard Board => _board;
@@ -59,6 +62,10 @@ public class GameManager : MonoBehaviour
         Input.multiTouchEnabled = false;   // ikinci parmak sürüklemeyi bozmasın
         _camera = Camera.main;
         _highlightSprite.gameObject.SetActive(false);
+        var sample = _cellPrefab.BridgeSample;
+        _preview = new GameObject("DragPreview").AddComponent<DragPreview>();
+        _preview.transform.SetParent(transform, false);
+        _preview.Init(sample, _config, sample.color, sample.size.x, _cellPrefab.DoubleBridgeOffset);
         _setHash = _puzzles.Fingerprint();
         Begin(SaveSystem.Load(_puzzles.Count, _puzzles.PatternLength, _setHash));
     }
@@ -106,6 +113,7 @@ public class GameManager : MonoBehaviour
             foreach (var cell in _cells) if (cell != null) Destroy(cell.gameObject);
 
         AbortDrag();
+        if (_preview != null) _preview.Clear();   // yarım kalan görüntü yeni bulmacaya taşınmaz
         _puzzle = _puzzles.puzzles[id];
         _board = new HashiBoard(N, _puzzle.clues);
         if (bridges != null && !SaveSystem.ApplyBridges(_board, bridges))
@@ -133,6 +141,7 @@ public class GameManager : MonoBehaviour
         _bgSprite.size = new Vector2(size, size);
         _bgSprite.transform.position = BoardCenter;
         FitCamera();
+        if (_preview != null) _preview.SetGeometry(Pitch, CellHalf);
 
         IsTransitioning = false;
         UpdateHighlight();
@@ -174,7 +183,7 @@ public class GameManager : MonoBehaviour
     public bool SuppressPointerPolling { get; set; }
 
     /// Sürükleme önizlemesi ekranda mı.
-    public bool PreviewShown => _highlightSprite.gameObject.activeSelf;
+    public bool PreviewShown => _preview != null && _preview.Active;
 
     private void Update()
     {
@@ -260,6 +269,7 @@ public class GameManager : MonoBehaviour
         if (_pressCell >= 0 && _snapped)
         {
             var to = _dirTarget;
+            if (_preview != null) _preview.MarkCommit();   // önizleme yerinde söner, köprü oturur
             EndDrag(false);
             AddBridge(r, c, to.x, to.y);
         }
@@ -350,12 +360,29 @@ public class GameManager : MonoBehaviour
     /// yapışınca hedefe uzanır; komşusuz ya da kural dışı yönde kısa kalır.
     private void UpdateHighlight()
     {
-        bool visible = _phase == DragPhase.Dragging && _pressCell >= 0 && _dir >= 0;
-        _highlightSprite.gameObject.SetActive(visible);
-        if (!visible) return;
-        _highlightSprite.transform.position = CellWorld(_pressCell / N, _pressCell % N);
-        _highlightSprite.transform.eulerAngles = new Vector3(0f, 0f, -90f + 90f * _dir);
-        _highlightSprite.size = new Vector2(_highlightSize.x, PreviewLength);
+        if (_preview == null) return;
+        bool active = _phase == DragPhase.Dragging && _pressCell >= 0 && _dir >= 0;
+        var t = new DragPreview.Target { Active = active };
+        if (active)
+        {
+            int r = _pressCell / N, c = _pressCell % N;
+            t.Origin = CellWorld(r, c);
+            t.Dir = _dir;
+            t.Length = PreviewLength;
+            t.Snapped = _snapped;
+            t.Invalid = _dirTarget.x < 0 || _dirOutcome != AddOutcome.Added;
+            t.Lines = _snapped ? _board.BridgeCount(r, c, _dirTarget.x, _dirTarget.y) + 1 : 1;
+        }
+        Cell hide = null; bool hideH = false;
+        if (active && t.Snapped && t.Lines == 2)
+            hide = OwnerCell(_pressCell / N, _pressCell % N, _dirTarget.x, _dirTarget.y, out hideH);
+        if (hide != _hiddenSingleCell || hideH != _hiddenSingleH)
+        {
+            if (_hiddenSingleCell != null) _hiddenSingleCell.SetSingleHidden(_hiddenSingleH, false);
+            if (hide != null) hide.SetSingleHidden(hideH, true);
+            _hiddenSingleCell = hide; _hiddenSingleH = hideH;
+        }
+        _preview.SetTarget(t);
     }
 
     /// Önizlemenin kutu merkezinden uzunluğu (dünya birimi).
@@ -430,6 +457,7 @@ public class GameManager : MonoBehaviour
         {
             case AddOutcome.Added:
                 RefreshPair(r1, c1, r2, c2);
+                OwnerCell(r1, c1, r2, c2, out bool h).AnimateBridgeAdded(h, res.Count, _config.bridgeAddDuration, _config.bridgeAddOvershoot);
                 GameEvents.RaiseBridgeAdded(r1, c1, r2, c2, res.Count);
                 if (res.FromCompleted) GameEvents.RaiseCellCompleted(r1, c1);
                 if (res.ToCompleted) GameEvents.RaiseCellCompleted(r2, c2);
@@ -458,10 +486,19 @@ public class GameManager : MonoBehaviour
         var res = _board.RemoveConnection(r1, c1, r2, c2);
         if (res.Removed == 0) return;
         RefreshPair(r1, c1, r2, c2);
+        float length = (Mathf.Abs(r2 - r1) + Mathf.Abs(c2 - c1)) * Pitch;
+        OwnerCell(r1, c1, r2, c2, out bool h).AnimateBridgeRemoved(h, res.Removed, length, _config.bridgeRemoveDuration);
         GameEvents.RaiseBridgeRemoved(r1, c1, r2, c2);
         if (res.FromReopened) GameEvents.RaiseCellReopened(r1, c1);
         if (res.ToReopened) GameEvents.RaiseCellReopened(r2, c2);
         Save(_puzzle.id, true);
+    }
+
+    /// Köprüyü çizen hücre (sol/alt uç).
+    private Cell OwnerCell(int r1, int c1, int r2, int c2, out bool horizontal)
+    {
+        horizontal = r1 == r2;
+        return horizontal ? _cells[r1 * N + Mathf.Min(c1, c2)] : _cells[Mathf.Min(r1, r2) * N + c1];
     }
 
     private void RefreshPair(int r1, int c1, int r2, int c2)

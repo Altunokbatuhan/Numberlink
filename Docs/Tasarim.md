@@ -153,6 +153,16 @@
     - **Önizleme:** dokunma eşiği geçilmeden görünmez; kutunun kenarından başlayıp
       parmağı birebir izler (yumuşatma yok); yapışınca hedefe uzanır. Komşusuz ya
       da kural dışı yönde kenardan en fazla `deadEndMaxCells` (0.35) uzar.
+    - **Görüntü** (`DragPreview`, `Cell`; değerler `GameConfig` "Sürükleme görüntüsü"):
+      arama hâlinde köprü renginde, 0.12 aralık kalın, %40 opak; yapışınca 100 ms
+      (OutQuint) içinde hedefe uzanır, köprü kalınlığına ve %85 opaklığa geçer;
+      ikinci köprüye yapışınca çift çizgi gösterir (mevcut tek çizgi o sırada
+      yalnızca görüntüde gizlenir). Kural dışı yön soluk mercan (%50), kırmızı yok.
+      Yön değişimi 60 ms, iptal geri çekilmesi 100 ms. Kurulan köprü 110 ms'de
+      1.15 kalınlıktan oturur; silinen köprü 110 ms'de incelip söner (InCubic).
+    - Animasyon kuralı: hiçbir animasyon girdiyi bekletmez; kural anında değişir,
+      görüntü arkadan gelir. Yeni sürükleme, köprü değişimi ya da bulmaca değişimi
+      yarım kalan görüntüyü hemen bitirir/siler. Titreşim yok.
     - `Input.multiTouchEnabled = false`: ikinci parmak sürüklemeyi bozmaz.
     - Doğrulama: `Tools/NumberLink/Dogrula/Surukleme (Play)`.
   - Dokunma: eşiği geçmeyen basış. Basış kutunun kendisindeyse bir şey olmaz;
@@ -207,3 +217,5 @@ S16, S17.
 - 2026-12-16 — Claude: Sürükleme hissi (B seçeneği) girdi mantığı §3'e işlendi:
   ±0.5 tutma alanı, geri dönmeyen dokunma/sürükleme kararı, yön kilidi ve
   histerezis, 0.38/0.26 yapışma, bırakmada kilitli hedef, üçüncü köprüde ret.
+- 2026-12-16 — Claude: Sürükleme görüntüsü (önizleme renkleri, yapışma, çift çizgi,
+  köprü belirme/silme animasyonları) §3'e işlendi.

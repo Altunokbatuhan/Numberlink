@@ -379,9 +379,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eae22c4df0b964d31bc3bffb02eda7af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NumberLink.UI.CellFeedback
-  _shakeDuration: 0.25
+  _dragHoldScale: 1.07
+  _dragHoldDuration: 0.07
+  _dragReleaseDuration: 0.09
+  _snapScale: 1.06
+  _snapInDuration: 0.1
+  _snapOutDuration: 0.09
+  _snapBackOvershoot: 1.25
+  _shakeDuration: 0.2
+  _shakeAmplitudeRatio: 0.12
   _shakeAmplitude: 0.14
-  _shakeOscillations: 3
+  _shakeOscillations: 2
+  _completeDelay: 0.04
   _completeDuration: 0.15
   _completeScale: 1.14
   _completeRotationAngle: 7

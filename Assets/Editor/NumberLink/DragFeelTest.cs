@@ -65,6 +65,7 @@ namespace NumberLink.EditorTools
         private static void RunAll(int id, int size)
         {
             string tag = $"{size}x{size} #{id}";
+            Load(id);   // eşikler bu bulmacanın kamerasından okunur (mm tabanı ölçeğe bağlı)
             float P = gm.CellPitch;
             float enter = Prop("SnapEnter"), exit = Prop("SnapExit"), cellHalf = Prop("CellHalf"), dirStart = Prop("DirectionStart");
             float tapPx = Prop("TapThresholdPixels");
@@ -272,6 +273,7 @@ namespace NumberLink.EditorTools
             GameEvents.RequestSkip();
             Check(gm.CurrentPuzzle.id != pid, "yeni bulmaca");
             Check(!gm.PreviewShown, "onizleme kapandi");
+            Check(!Field<DragPreview>("_preview").Visible, "yarim kalan onizleme goruntusu temizlendi");
             Release(W(pr.a) + D(pr.dir) * enter * 1.3f);
             Expect("DragStarted", "DragSnapped:1", "DragUnsnapped", "DragCancelled", "DragEnded");
         }
