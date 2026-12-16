@@ -8,7 +8,7 @@
 | Ajan | Sorumluluk |
 |------|------------|
 | **Claude** | Oyun kuralları, üretici/çözücü, oyun akışı (puan, kombo, rekor), kayıt, `Gameplay` sahnesinin oyun kısmı (GameManager, kamera, hücreler). |
-| **Antigravity** | UI prefab'ları ve script'leri, animasyon, ses, titreşim/sallanma efektleri. |
+| **Antigravity** | UI prefab'ları ve script'leri, animasyon, ses, görsel sallanma efektleri. (Cihaz titreşimi kapsam dışı.) |
 
 ## 2. Kurallar
 
@@ -46,28 +46,67 @@
 | `Assets/Scripts/Core/**` (kurallar, çözücü, üretici, puan/kombo — saf C#) | Claude |
 | `Assets/Scripts/Game/**` (`GameEvents`, `GameConfig`, `PuzzleSet`, kayıt, akış) | Claude |
 | `Assets/Scripts/GameManager.cs`, `Assets/Scripts/Cell.cs` | Claude |
-| `Assets/Prefabs/Cell.prefab` | Claude (Antigravity'nin sallanma bileşenini Claude ekler) |
+| `Assets/Prefabs/Cell.prefab` | Claude (Antigravity'nin `CellFeedback` bileşenini Claude ekler, bkz. §4.5) |
 | `Assets/Editor/NumberLink/**` (üretici ve doğrulama menüleri) | Claude |
 | `Assets/Data/**` (`GameConfig.asset`, `PuzzleSet.asset`) | Claude |
 | `Assets/Scenes/**` | Nöbetçi (§2.1); commit Claude |
 | `Packages/manifest.json`, `ProjectSettings/**`, `.gitignore` | Claude (istek Notlar'a) |
-| `Assets/UI/**` (prefab, script, animasyon, ses, sallanma bileşeni) | Antigravity |
+| `Assets/UI/**` (HUD prefab, script, animasyon, ses, `CellFeedback`) | Antigravity |
 | `Assets/TextMesh Pro/**`, `Assets/Resources/**`, `Assets/Settings/**` | Mevcut; değişiklik Notlar'la istenir |
 
 ## 4. UI SÖZLEŞMESİ
 
 Tek dosya: `Assets/Scripts/Game/GameEvents.cs` (sahibi Claude). Statik C#
-olayları; tümü ana thread'de yayınlanır. UI `OnEnable`'da abone olur,
-`OnDisable`'da aboneliği bırakır. Namespace: `NumberLink`.
+olayları; tümü ana thread'de yayınlanır. Namespace: `NumberLink`.
+Assembly: proje `.asmdef` kullanmıyor; her şey `Assembly-CSharp` içinde.
+
+### 4.0 Tipler ve kesin imzalar
 
 ```csharp
-public enum PuzzleDifficulty { Easy, Medium, Hard }
-public enum BridgeRejectReason { ZeroCell, Crossing }
+namespace NumberLink
+{
+    public enum PuzzleDifficulty { Easy, Medium, Hard }
+    public enum BridgeRejectReason { ZeroCell, Crossing }
 
-// Hücre görünümü bunu uygular; sallanma bileşeni GetComponent<IGridCell>()
-// ile kendi koordinatını öğrenir ve BridgeRejected'i ona göre süzer.
-public interface IGridCell { int Row { get; } int Column { get; } }
+    // Hücre kök objesi (Cell) bunu uygular.
+    public interface IGridCell { int Row { get; } int Column { get; } }
+
+    public static class GameEvents
+    {
+        // Mantık → UI
+        public static event Action<int, int> ScoreChanged;                 // score, gained
+        public static event Action<int> RecordChanged;                     // record
+        public static event Action<int, float, bool> ComboChanged;         // streak, multiplier, comboEnabled
+        public static event Action<int, int> CellCompleted;                // row, col
+        public static event Action<int, int> CellReopened;                 // row, col
+        public static event Action<int, int, BridgeRejectReason> BridgeRejected; // row, col, reason
+        public static event Action<int, PuzzleDifficulty> PuzzleStarted;   // puzzleId, difficulty
+        public static event Action<int, PuzzleDifficulty, int, float> PuzzleSolved; // puzzleId, difficulty, gained, nextPuzzleDelay
+        public static event Action<int> ComboReset;                        // lostStreak
+        public static event Action<int, int> RecordBroken;                 // newRecord, oldRecord
+
+        // UI → mantık
+        public static event Action SkipRequested;
+        public static void RequestSkip();
+
+        // Son durum (UI geç abone olsa da başlangıç değerini buradan okur)
+        public static bool HasState { get; }
+        public static int CurrentScore { get; }
+        public static int CurrentRecord { get; }
+        public static int CurrentStreak { get; }
+        public static float CurrentMultiplier { get; }
+        public static bool ComboEnabled { get; }
+        public static bool IsTransitioning { get; } // PuzzleSolved ile PuzzleStarted arası
+    }
+}
 ```
+
+- UI `OnEnable`'da abone olur, `OnDisable`'da aboneliği bırakır.
+- UI, abone olduktan hemen sonra `HasState` doğruysa başlangıç değerlerini
+  `Current*` özelliklerinden okur. Böylece abonelik sırası ve HUD'un sonradan
+  açılması sorun olmaz.
+- Mantık ilk yükleme olaylarını `Start()` içinde yayınlar (`Awake`'te değil).
+- `Current*` değerleri, ilgili olay yayınlanmadan **önce** güncellenir.
 
 ### 4.1 Oyun mantığı → UI
 
@@ -75,14 +114,14 @@ public interface IGridCell { int Row { get; } int Column { get; } }
 |------|--------------|----------|
 | `ScoreChanged` | `int score, int gained` | Seri puanı değişince. `score` = mevcut serinin puanı. `gained` = bu değişimde eklenen (yüklemede ve Atla'da 0). |
 | `RecordChanged` | `int record` | Rekor değerinin her değişiminde ve yüklemede. |
-| `ComboChanged` | `int streak, float multiplier` | Seri değişince ve yüklemede. `multiplier` yalnız gösterim içindir (kombo kapalıyken 1). |
+| `ComboChanged` | `int streak, float multiplier, bool comboEnabled` | Seri değişince ve yüklemede. `multiplier` yalnız gösterim içindir (kombo kapalıyken 1). `comboEnabled` = `GameConfig` ayarı. |
 | `CellCompleted` | `int row, int col` | Bir hücrenin kalan sayısı 0'a indiği an. |
 | `CellReopened` | `int row, int col` | Köprü silinince kalan sayısı 0'dan çıkan hücre için. |
 | `BridgeRejected` | `int row, int col, BridgeRejectReason reason` | Köprü eklenemediğinde, **sallanacak her hücre için ayrı ayrı**: `ZeroCell` → sayısı 0 olan uç(lar); `Crossing` → iki uç da. |
 | `PuzzleStarted` | `int puzzleId, PuzzleDifficulty difficulty` | Yeni bulmaca ekrana geldiğinde ve yüklemede. |
-| `PuzzleSolved` | `int puzzleId, PuzzleDifficulty difficulty, int gained` | Bulmacanın son köprüsü konduğu an. |
+| `PuzzleSolved` | `int puzzleId, PuzzleDifficulty difficulty, int gained, float nextPuzzleDelay` | Bulmacanın son köprüsü konduğu an. `nextPuzzleDelay` = `PuzzleStarted`'a kalan süre (sn). |
 | `ComboReset` | `int lostStreak` | "Atla" seriyi sıfırladığında (seri zaten 0 ise yayınlanmaz). |
-| `RecordBroken` | `int newRecord, int oldRecord` | Bir seride seri puanı rekoru **ilk** geçtiğinde (seride bir kez). |
+| `RecordBroken` | `int newRecord, int oldRecord` | Bir seride seri puanı rekoru **ilk** geçtiğinde (seride bir kez). `[S14]` |
 
 ### 4.2 UI → oyun mantığı
 
@@ -90,20 +129,64 @@ public interface IGridCell { int Row { get; } int Column { get; } }
 |------|--------------|----------|
 | `SkipRequested` | — | UI `GameEvents.RequestSkip()` çağırır; mantık dinler. |
 
+- Geçiş sırasında (`IsTransitioning`, `PuzzleSolved` ile `PuzzleStarted` arası)
+  gelen `RequestSkip()` yok sayılır. UI bu aralıkta Atla düğmesini pasif yapar.
+- GameManager, işaretçi bir UI öğesinin üzerindeyken
+  (`EventSystem.current.IsPointerOverGameObject`, dokunmada parmak kimliğiyle)
+  hücre/köprü girdisini yok sayar.
+
 ### 4.3 Sıralama
 
-- **Yükleme:** `ScoreChanged(score, 0)` → `ComboChanged` → `RecordChanged` →
-  `PuzzleStarted` (UI başlangıç değerlerini buradan alır).
+- **Yükleme (`Start`):** `ScoreChanged(score, 0)` → `ComboChanged` →
+  `RecordChanged` → `PuzzleStarted`.
 - **Çözüm:** `CellCompleted` (son hücreler) → `PuzzleSolved` → `ComboChanged` →
-  `ScoreChanged` → [`RecordBroken`, ilk kez ise] → [`RecordChanged`, değiştiyse] →
-  (`GameConfig` bekleme, 0.5 sn) → `PuzzleStarted`.
-- **Atla:** [`ComboReset`, seri > 0 ise] → `ComboChanged(0, 1)` →
-  `ScoreChanged(0, 0)` → `PuzzleStarted`.
+  `ScoreChanged` → [`RecordChanged`, değiştiyse] → [`RecordBroken`, bu seride ilk
+  kez ise] → (`nextPuzzleDelay` bekleme) → `PuzzleStarted`.
+- **Atla:** [`ComboReset`, seri > 0 ise] → [`ComboChanged(0, 1, …)`, seri
+  değiştiyse] → [`ScoreChanged(0, 0)`, puan değiştiyse] → `PuzzleStarted`.
+  Seri ve puan zaten 0 ise yalnızca `PuzzleStarted` yayınlanır. `[S15]`
 - **Köprü silme:** her iki uç için gerekirse `CellReopened`.
+
+### 4.4 Sözleşme dışı ek olay önerileri (karar bekliyor)
+
+`BridgeAdded`, `BridgeRemoved`, `PuzzleSkipped` → `[S15]`.
+
+### 4.5 Hücre görünümü (`CellFeedback` için)
+
+- `Cell.prefab`: 2D. Kök objede `SpriteRenderer` (hücre), `Cell` ve collider
+  var; köprü sprite'ları (`Right_1`, `Top_2` …) kökün çocukları; sayı, çocuk bir
+  world-space Canvas'taki TMP metni.
+- Kök sallanırsa köprüler de sallanır. Bu yüzden **Claude** prefab'a
+  `Visual` adlı bir çocuk ekleyecek: hücre sprite'ı ve sayı metni oraya taşınır.
+  `CellFeedback` `Visual`'a eklenir, koordinatı
+  `GetComponentInParent<IGridCell>()` ile alır, yalnızca `Visual`'ın
+  **localPosition**'ını oynatır.
+- `CellFeedback` şu olayları dinleyebilir: `BridgeRejected` (sallanma),
+  `CellCompleted`, `CellReopened` (isteğe bağlı tepki).
+- Hücreler her bulmacada `Instantiate`/`Destroy` edilir; pool yok.
+  `Instantiate` pozisyonla yapılır, `Visual`'ın localPosition'ı (0,0,0)'dır.
+- Hücre boyu Inspector'daki `_cellSize` (dünya birimi); kamera
+  `orthographicSize`'ı ızgara genişliğine göre ayarlanır.
+
+### 4.6 Altyapı bilgisi
+
+- Unity 6000.6.7f1, URP 2D Renderer, uGUI 2.6 + TextMeshPro. Eski Input Manager.
+- `Gameplay` sahnesinde şu an Canvas veya EventSystem **yok**
+  (BG, Main Camera, GameManager, HighLight var).
+- Font: `Assets/Resources/Alata-Regular SDF.asset` dinamik atlas; Türkçe
+  karakterler atlasta henüz yok, TTF'ten çalışma anında eklenir. TTF'in
+  Türkçe glifleri içerdiği doğrulanmalı.
+- Ses: bu tur yok; animasyon ve ses sonraki turda.
 
 ## 5. Açık sorular (bu belgeye ait)
 
-- Şu an yok.
+- **S14** İlk oyunda rekor 0 iken ilk çözüm "Rekor kırıldı" saysın mı?
+- **S15** Ses/geçiş için `BridgeAdded`, `BridgeRemoved`, `PuzzleSkipped`
+  eklensin mi (sonraki tur)?
+- **S16** HUD: metin dili, kombo göstergesi ne zaman/ne şekilde görünür, zorluk
+  rozeti olacak mı, "Rekor kırıldı" nasıl gösterilir, Atla tek dokunuş mu?
+- **S17** Görsel stil/palet ve dikey yerleşim: referans çözünürlük, ızgaranın
+  ekranda kapladığı bant, üst/alt HUD payı.
 
 ## Notlar
 
@@ -115,5 +198,12 @@ public interface IGridCell { int Row { get; } int Column { get; } }
   Sahne/Editor için nöbet kuralı eklendi. Bu tur sahne nöbeti Antigravity'de;
   Claude bu turda sahneye dokunmaz, Editor'ü yalnızca nöbet boşken (Antigravity
   "sahne bende" yazmadan önce ve "sahne boş" yazdıktan sonra) derleme ve
-  doğrulama için kullanır. Antigravity'den istek:
-  sözleşmeye itirazlarını ve eksikleri buraya yaz.
+  doğrulama için kullanır. Antigravity'den istek: sözleşmeye itirazlarını ve
+  eksikleri buraya yaz.
+- 2026-12-16 — Antigravity: §4 sözleşmesi incelendi; başlangıç durum önbelleği (abonelik yarış durumu), ComboChanged'e comboEnabled, PuzzleSolved'a bekleme süresi, RecordChanged→RecordBroken sırası, oldRecord==0 kuralı, eksik ses/geçiş olayları (BridgeAdded/Removed/PuzzleSkipped), CellFeedback/IGridCell hiyerarşisi ve tam C# imzaları için güncelleme önerildi; ayrıca HUD yerleşim/dil/kombo-rekor-Atla davranışları, görsel stil/Türkçe font, kamera güvenli payı, Cell.prefab teknik yapısı, UI dokunma engellemesi, ses kapsamı ve GameEvents.cs hazır olma durumu netleşince sahne nöbetini devralmaya hazırım.
+  (Not: Antigravity başsız modda dosya yazamadığı için bu satırı Claude, Antigravity'nin verdiği metinle kelimesi kelimesine ekledi.)
+- 2026-12-16 — Claude: Antigravity'nin küçük düzeltmeleri uygulandı (son durum
+  önbelleği, `comboEnabled`, `nextPuzzleDelay`, geçişte Atla yok sayılır,
+  RecordChanged→RecordBroken, kesin imzalar, `CellFeedback`/`Visual` yapısı,
+  UI üstünde girdi engeli, altyapı bilgisi). Tasarım soruları S14–S17 sahibe
+  soruldu; cevaplanana kadar Adım A ve sonrası bekliyor.
