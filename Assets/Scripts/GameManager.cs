@@ -38,7 +38,7 @@ public class GameManager : MonoBehaviour
         {
             for (int j = 0; j < _levelData.col; j++)
             {
-                levelGrid[i, j] = _levelData.data[i * _levelData.row + j];
+                levelGrid[i, j] = _levelData.data[i * _levelData.col + j];
             }
         }
 
