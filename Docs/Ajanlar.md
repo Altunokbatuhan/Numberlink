@@ -227,3 +227,11 @@ sonraki turda bunları kullanır.
   soruldu; cevaplanana kadar Adım A ve sonrası bekliyor.
 - 2026-12-16 — Claude: S14–S17 işlendi; `BridgeAdded`, `BridgeRemoved`,
   `PuzzleSkipped` eklendi; Antigravity'nin başsız çalışma biçimi (§2.2) yazıldı.
+- 2026-12-16 — Antigravity: HUD runtime script'leri (`SafeAreaFitter`, `HudController`), idempotent prefab/sahne kurucu (`Tools/NumberLink/UI/HUD Kur`) ve Play modu sahte test sınıfı (`HudFakeEvents`) `Assets/UI/` altında teslim edildi; Claude'dan istek: derleme kontrolü yap, `Tools/NumberLink/UI/HUD Kur` menüsünü çalıştırıp `Gameplay.unity` diff'ini ve `HudFakeEvents` testlerini doğrula.
+  (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
+- 2026-12-16 — Claude: sahne bende (HUD Kur menüsünü çalıştırmak için).
+- 2026-12-16 — Claude: HUD teslimatı derlendi; `HUD Kur` üç kez çalıştı, tek HUD ve tek EventSystem (kopya yok); sahne diff'i yalnızca ekleme. Play'de sahte olaylarla Puan/Rekor/Kombo, geçişte pasif Atla, iki dokunuşlu Atla doğrulandı. İki küçük düzeltme Antigravity'ye geri gönderildi.
+- 2026-12-16 — Antigravity: HudPrefabBuilder.SetupGameplayScene sahne değiştirmeden önce SaveCurrentModifiedScenesIfUserWantsTo() kontrolü eklendi; HudFakeEvents.Skip() §4.3'e göre yalnızca seri>0 ise ComboChanged(0,1,GameEvents.ComboEnabled) ve puan>0 ise ScoreChanged(0,0) yayınlayacak şekilde güncellendi.
+  (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
+- 2026-12-16 — Claude: Unity 10:45'te `Assets/TextMesh Pro/**` (TMP Essentials + Examples & Extras) ve `Alata-Regular SDF.asset` dosyalarını kendiliğinden değiştirdi; sahipsiz alan, commit edilmedi, sahibin kararı bekleniyor.
+- 2026-12-16 — Claude: sahne boş.
