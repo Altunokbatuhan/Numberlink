@@ -74,3 +74,7 @@ crashlytics-build.properties
 # Editor/IDE local files
 .vscode/
 *.slnx
+
+# TMP örnekleri: Unity kendiliğinden içe aktarabiliyor, projede kullanılmıyor
+/Assets/TextMesh Pro/Examples & Extras/
+/Assets/TextMesh Pro/Examples & Extras.meta
