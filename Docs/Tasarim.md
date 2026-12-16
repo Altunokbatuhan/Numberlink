@@ -28,9 +28,11 @@
   kuyruğunun başındaki bulmacayı getirir.
 - Kuyruklar kendi içinde karıştırılır; zorluk deseni hiç değişmez.
 - Bir zorluğun kuyruğu boşalınca o zorluğun bulmacaları yeniden karıştırılıp
-  kuyruğa konur. Son çözülen bulmaca yeni kuyruğun başına gelemez
-  (hemen tekrar gelmesin).
+  kuyruğa konur.
+- Son oynanan bulmaca (çözülen **ya da atlanan**) hemen tekrar gelmez: kuyrukta
+  başka bulmaca varsa önce o gelir.
 - Atlanan bulmaca kendi zorluk kuyruğunun **sonuna** gider.
+- Bulmaca bitişi ile yeni bulmaca arasındaki geçişte (0.5 sn) "Atla" yok sayılır.
 - Kuyruk durumu ve desendeki konum kaydedilir.
 
 ### 2.2 Puan
@@ -62,6 +64,8 @@
 - Rekor = tek bir seride ("Atla"ya kadar) toplanan en yüksek puan.
 - "Rekor kırıldı" her seride **bir kez**, seri puanı rekoru ilk geçtiği anda
   bildirilir. Sonraki artışlarda yalnızca rekor değeri güncellenir.
+- Önceki rekor 0 ise (ilk oyun) "Rekor kırıldı" bildirilmez; rekor değeri yine
+  güncellenir.
 
 ### 2.5 Kayıt (kaldığı yerden devam)
 
@@ -77,6 +81,26 @@
 - Tüm sayılar (taban puanlar, çarpan adımı, çarpan tavanı, kombo açık/kapalı,
   dokunma eşiği, yeni bulmaca bekleme süresi) **tek bir ScriptableObject**'te
   (`GameConfig`) durur ve Inspector'dan değiştirilir. Kodda sabit sayı olmaz.
+
+## 2.7 HUD
+
+- Dikey ekran; CanvasScaler referans çözünürlüğü 1080×1920, Match 0.5; safe area
+  gözetilir.
+- Tahta ekranın ortasındaki yaklaşık **%60'lık dikey bantta** durur. Üst bantta
+  Puan, Rekor ve Kombo; alt bantta Atla düğmesi.
+- Kamera tahtayı hem genişliğe hem yüksekliğe göre bu banda sığdırır (H adımı).
+- Metinler Türkçe: **Puan**, **Rekor**, **Atla**. Şimdilik Türkçe özel harf
+  (ç, ğ, ı, İ, ö, ş, ü) gerektirmeyen metinler kullanılır (font atlası henüz
+  doğrulanmadı).
+- Kombo göstergesi yalnızca seri ≥ 2 iken görünür ve çarpanı gösterir (ör. x1.3).
+  Kombo kapalıysa hiç görünmez.
+- Zorluk rozeti yok.
+- Rekor kırılınca rekor metni parlar.
+- Atla: seri 0 ise tek dokunuş. Seri > 0 ise iki dokunuş: ilk dokunuşta düğme
+  yazısı 2 sn boyunca "Emin misin?" olur; bu sürede ikinci dokunuş atlar, süre
+  dolarsa yazı "Atla"ya döner.
+- Renkler: mevcut renkler korunur.
+- Ses: sonraki tur.
 
 ## 3. Kontrol
 
@@ -148,12 +172,11 @@ cihaz titreşimi.
 
 ## 8. Açık Sorular
 
-- **S13** "Son çözülen hemen tekrar gelmesin" kuralı atlanan bulmacalar için de
-  geçerli mi? (Örn. kuyrukta tek bulmaca kalmışken atlanırsa, bir sonraki aynı
-  zorluk adımında yine o gelir.)
+- Şu an yok.
 
 Cevaplananlar (2026-12-16): S1 b, S2 a, S3 b, S4 a, S5 a, S6 (yeni dağılım ve
-desen), S7 a, S8 a, S9 b, S10 a, S11 a, S12 a (0.5 sn).
+desen), S7 a, S8 a, S9 b, S10 a, S11 a, S12 a (0.5 sn), S13 a, S14 b, S15 a,
+S16, S17.
 
 ## Notlar
 
@@ -161,3 +184,5 @@ desen), S7 a, S8 a, S9 b, S10 a, S11 a, S12 a (0.5 sn).
   bekleniyor. Antigravity'den istek yok.
 - 2026-12-16 — Claude: Sahibin cevapları işlendi (dağılım 10/12/8, desen, kuyruk
   modeli, seri puanı, görsel sallanma, test paketi yok). Yeni açık soru: S13.
+- 2026-12-16 — Claude: S13–S17 cevapları işlendi (atlanan da hemen tekrar
+  gelmez, ilk rekorda bildirim yok, HUD kuralları, %60 tahta bandı).

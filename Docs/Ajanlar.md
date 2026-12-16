@@ -38,6 +38,18 @@
 - Nöbet tutmayan ajan, sahne dışındaki kendi dosyalarında (script, prefab)
   çalışmaya devam edebilir.
 
+### 2.2 Antigravity'nin çalışma biçimi (başsız mod)
+
+- Claude, Antigravity'yi `agy -p` ile başsız çağırır.
+  `--dangerously-skip-permissions` kullanılmaz; izin dosyası değiştirilmez.
+  İzinleri sahip belirler: projeyi okuma, yalnızca `Assets/UI/**` altına yazma.
+- Antigravity Unity'yi göremez; prefab/sahne YAML'ını elle yazmaz. Teslimatı:
+  script'ler + prefab'ı oluşturup sahneye yerleştiren bir **editör menüsü**
+  (`Assets/UI/Editor/`). Menü tekrar çalışınca kopya üretmez.
+- Menüyü Unity'de Claude çalıştırır (o sırada sahne nöbeti Claude'dadır).
+  Düzeltme gerekirse Claude, Antigravity'ye geri gönderir.
+- Antigravity notunu cevabında verir; Claude onu bu belgeye **aynen** ekler.
+
 ## 3. Dosya sahipliği
 
 | Yol | Sahip |
@@ -51,7 +63,7 @@
 | `Assets/Data/**` (`GameConfig.asset`, `PuzzleSet.asset`) | Claude |
 | `Assets/Scenes/**` | Nöbetçi (§2.1); commit Claude |
 | `Packages/manifest.json`, `ProjectSettings/**`, `.gitignore` | Claude (istek Notlar'a) |
-| `Assets/UI/**` (HUD prefab, script, animasyon, ses, `CellFeedback`) | Antigravity |
+| `Assets/UI/**` (HUD prefab, script, editör menüsü, animasyon, ses, `CellFeedback`) | Antigravity |
 | `Assets/TextMesh Pro/**`, `Assets/Resources/**`, `Assets/Settings/**` | Mevcut; değişiklik Notlar'la istenir |
 
 ## 4. UI SÖZLEŞMESİ
@@ -84,10 +96,16 @@ namespace NumberLink
         public static event Action<int, PuzzleDifficulty, int, float> PuzzleSolved; // puzzleId, difficulty, gained, nextPuzzleDelay
         public static event Action<int> ComboReset;                        // lostStreak
         public static event Action<int, int> RecordBroken;                 // newRecord, oldRecord
+        public static event Action<int, int, int, int, int> BridgeAdded;   // fromRow, fromCol, toRow, toCol, bridgeCount (1|2)
+        public static event Action<int, int, int, int> BridgeRemoved;      // fromRow, fromCol, toRow, toCol
+        public static event Action<int, PuzzleDifficulty> PuzzleSkipped;   // puzzleId, difficulty
 
         // UI → mantık
         public static event Action SkipRequested;
         public static void RequestSkip();
+
+        // Yayınlama: her olayın bir Raise* metodu vardır (ör. RaiseScoreChanged).
+        // Yalnızca oyun mantığı ve UI'ın sahte değer testi çağırır.
 
         // Son durum (UI geç abone olsa da başlangıç değerini buradan okur)
         public static bool HasState { get; }
@@ -121,7 +139,10 @@ namespace NumberLink
 | `PuzzleStarted` | `int puzzleId, PuzzleDifficulty difficulty` | Yeni bulmaca ekrana geldiğinde ve yüklemede. |
 | `PuzzleSolved` | `int puzzleId, PuzzleDifficulty difficulty, int gained, float nextPuzzleDelay` | Bulmacanın son köprüsü konduğu an. `nextPuzzleDelay` = `PuzzleStarted`'a kalan süre (sn). |
 | `ComboReset` | `int lostStreak` | "Atla" seriyi sıfırladığında (seri zaten 0 ise yayınlanmaz). |
-| `RecordBroken` | `int newRecord, int oldRecord` | Bir seride seri puanı rekoru **ilk** geçtiğinde (seride bir kez). `[S14]` |
+| `RecordBroken` | `int newRecord, int oldRecord` | Bir seride seri puanı rekoru **ilk** geçtiğinde (seride bir kez). `oldRecord` 0 ise yayınlanmaz. |
+| `BridgeAdded` | `int fromRow, int fromCol, int toRow, int toCol, int bridgeCount` | Köprü eklendiğinde; `bridgeCount` eklemeden sonraki sayı (1 ya da 2). |
+| `BridgeRemoved` | `int fromRow, int fromCol, int toRow, int toCol` | Bağlantı silindiğinde (tek ya da çift). |
+| `PuzzleSkipped` | `int puzzleId, PuzzleDifficulty difficulty` | "Atla" kabul edildiğinde, seri ne olursa olsun. |
 
 ### 4.2 UI → oyun mantığı
 
@@ -139,17 +160,20 @@ namespace NumberLink
 
 - **Yükleme (`Start`):** `ScoreChanged(score, 0)` → `ComboChanged` →
   `RecordChanged` → `PuzzleStarted`.
+- **Köprü ekleme:** `BridgeAdded` → gerekirse `CellCompleted` (uçlar) →
+  çözüldüyse aşağıdaki çözüm sırası.
 - **Çözüm:** `CellCompleted` (son hücreler) → `PuzzleSolved` → `ComboChanged` →
   `ScoreChanged` → [`RecordChanged`, değiştiyse] → [`RecordBroken`, bu seride ilk
   kez ise] → (`nextPuzzleDelay` bekleme) → `PuzzleStarted`.
-- **Atla:** [`ComboReset`, seri > 0 ise] → [`ComboChanged(0, 1, …)`, seri
+- **Atla:** `PuzzleSkipped` → [`ComboReset`, seri > 0 ise] → [`ComboChanged(0, 1, …)`, seri
   değiştiyse] → [`ScoreChanged(0, 0)`, puan değiştiyse] → `PuzzleStarted`.
   Seri ve puan zaten 0 ise yalnızca `PuzzleStarted` yayınlanır. `[S15]`
-- **Köprü silme:** her iki uç için gerekirse `CellReopened`.
+- **Köprü silme:** `BridgeRemoved` → her iki uç için gerekirse `CellReopened`.
 
-### 4.4 Sözleşme dışı ek olay önerileri (karar bekliyor)
+### 4.4 Ek olaylar
 
-`BridgeAdded`, `BridgeRemoved`, `PuzzleSkipped` → `[S15]`.
+`BridgeAdded`, `BridgeRemoved`, `PuzzleSkipped` sözleşmeye girdi (S15 a). Ses
+sonraki turda bunları kullanır.
 
 ### 4.5 Hücre görünümü (`CellFeedback` için)
 
@@ -180,13 +204,7 @@ namespace NumberLink
 
 ## 5. Açık sorular (bu belgeye ait)
 
-- **S14** İlk oyunda rekor 0 iken ilk çözüm "Rekor kırıldı" saysın mı?
-- **S15** Ses/geçiş için `BridgeAdded`, `BridgeRemoved`, `PuzzleSkipped`
-  eklensin mi (sonraki tur)?
-- **S16** HUD: metin dili, kombo göstergesi ne zaman/ne şekilde görünür, zorluk
-  rozeti olacak mı, "Rekor kırıldı" nasıl gösterilir, Atla tek dokunuş mu?
-- **S17** Görsel stil/palet ve dikey yerleşim: referans çözünürlük, ızgaranın
-  ekranda kapladığı bant, üst/alt HUD payı.
+- Şu an yok. (S14–S17 cevaplandı; HUD kuralları `Tasarim.md` §2.7'de.)
 
 ## Notlar
 
@@ -207,3 +225,5 @@ namespace NumberLink
   RecordChanged→RecordBroken, kesin imzalar, `CellFeedback`/`Visual` yapısı,
   UI üstünde girdi engeli, altyapı bilgisi). Tasarım soruları S14–S17 sahibe
   soruldu; cevaplanana kadar Adım A ve sonrası bekliyor.
+- 2026-12-16 — Claude: S14–S17 işlendi; `BridgeAdded`, `BridgeRemoved`,
+  `PuzzleSkipped` eklendi; Antigravity'nin başsız çalışma biçimi (§2.2) yazıldı.
