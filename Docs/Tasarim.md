@@ -124,6 +124,20 @@
 - Üretim iki aşamalıdır: önce sayılar raporlanır (zorluk başına kaç aday bulundu,
   teknik dağılımı); asset **sahibin onayından sonra** kaydedilir.
 - Zor bulmaca yetmezse eşikler kendiliğinden değiştirilmez; sahibe sorulur.
+- **Boyut kotaları** (sahip kararı, 2026-12-16):
+
+  | Zorluk | 3×3 | 4×4 | 5×5 |
+  |--------|-----|-----|-----|
+  | Kolay (10) | 3 | 4 | 3 |
+  | Orta (12)  | – | 6 | 6 |
+  | Zor (8)    | – | 4 | 4 |
+
+  Zor bulmacada 3×3 yoktur.
+- **İlk oyun:** ilk iki bulmaca 3×3 kolaydır (üretici bunları başa koyar;
+  çalışma anındaki kuyruk ilk açılışta bunu korur — Adım H).
+- **Farklı yerleşim:** seçilen 30 bulmacanın hiçbiri aynı dolu/boş hücre
+  desenini paylaşmaz (desen de 8 simetriyle kanonik anahtara çevrilir).
+  Doldurulamazsa üretici bunu raporlar, kendiliğinden gevşetmez.
 - **Kabul şartı:**
   1. Yalnızca sayı kuralları (en fazla 2 köprü, kesişme yasağı dahil) ile
      **tek çözüm** vardır. Tek parça kuralı çözümde kullanılmaz.
@@ -146,7 +160,7 @@ bitirmek için gereken **en zor teknik** ve **adım sayısı** zorluğu belirler
 | T4 | Deneme: bir varsayımın çelişkiye yol açtığını göstermek (tek seviye derinlik). |
 
 - **Kolay:** yalnız T1–T2 yeter.
-- **Orta:** T3 gerekir ya da T1–T2 ile çok adım (eşik üretici ayarında).
+- **Orta:** T3 gerekir. (T1–T2 ile çok adım eşiği `MediumMinSteps` üretici ayarında var; şu an 0 = kapalı.)
 - **Zor:** T4 gerekir.
 - Ek ölçüler (eşitlikte sıralama için): ada sayısı, T4 kullanım sayısı.
 

@@ -235,3 +235,10 @@ sonraki turda bunları kullanır.
   (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
 - 2026-12-16 — Claude: Unity 10:45'te `Assets/TextMesh Pro/**` (TMP Essentials + Examples & Extras) ve `Alata-Regular SDF.asset` dosyalarını kendiliğinden değiştirdi; sahipsiz alan, commit edilmedi, sahibin kararı bekleniyor.
 - 2026-12-16 — Claude: sahne boş.
+- 2026-12-16 — Claude: sahne bende (Sesleri Uret + HUD Kur ve Play denemesi için).
+- 2026-12-16 — Antigravity: CellFeedback, HUD animasyonlari (puan sayaci, kombo punch, rekor parlamasi), deterministik WAV ureticisi (Tools/NumberLink/UI/Sesleri Uret), SfxPlayer, HUD Kur ses baglantisi ve HudFakeEvents/TestGridCell test yardimcilari Assets/UI/ altinda teslim edildi; Claude'dan istek: derleme kontrolu yap, Sesleri Uret + HUD Kur calistirip Play modunda HudFakeEvents metotlariyla animasyonlari, sesleri ve SpawnTestCell uzerinden CellFeedback'i dogrula.
+  (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
+- 2026-12-16 — Claude: 2. tur teslimatı derlendi, hata yok. `Sesleri Uret` 5 WAV (44.1 kHz mono, 80–390 ms) üretti; `HUD Kur` iki kez çalıştı, HUD.prefab'a AudioSource (playOnAwake kapalı) + SfxPlayer (5/5 klip) eklendi, sahne değişmedi. Play'de kare kare ölçüldü: yalnız reddedilen hücre sallanıp yerine döndü, tamamlanan hücre 0.15 sn büyüyüp döndü ve geri geldi, puan sayacı/kombo sıçraması/rekor parlaması bitince temel değere döndü, 5 sesin hepsi çaldı. Geri gönderilecek sorun yok. Not: Unity arka plandayken Play karesi ilerlemiyor; ölçüm duraklat + `EditorApplication.Step` ile yapıldı.
+- 2026-12-16 — Claude: TMP güncellemesi kabul edildi (`Examples & Extras` silindi ve .gitignore'a eklendi); bu turdaki Play'lerden sonra TMP yeniden değişmedi.
+- 2026-12-16 — Claude: üretici kotaları güncellendi (Tasarım §4): zorda 3×3 yok, ilk iki bulmaca 3×3, 30 bulmacada yerleşimler farklı. Asset kaydedilmedi.
+- 2026-12-16 — Claude: sahne boş.
