@@ -177,30 +177,27 @@ sonraki turda bunları kullanır.
 
 ### 4.5 Hücre görünümü (`CellFeedback` için)
 
-- `Cell.prefab`: 2D. Kök objede `SpriteRenderer` (hücre), `Cell` ve collider
-  var; köprü sprite'ları (`Right_1`, `Top_2` …) kökün çocukları; sayı, çocuk bir
-  world-space Canvas'taki TMP metni.
-- Kök sallanırsa köprüler de sallanır. Bu yüzden **Claude** prefab'a
-  `Visual` adlı bir çocuk ekleyecek: hücre sprite'ı ve sayı metni oraya taşınır.
-  `CellFeedback` `Visual`'a eklenir, koordinatı
-  `GetComponentInParent<IGridCell>()` ile alır, yalnızca `Visual`'ın
-  **localPosition**'ını oynatır.
+- `Cell.prefab` (Adım H sonrası): kökte `Cell` (`IGridCell`) ve köprü nesneleri
+  (`Right_1`, `Right_2`, `Top_1`, `Top_2`); collider yok (girdi geometriyle
+  çözülür). `Visual` çocuğunda hücre `SpriteRenderer`'ı (2×2 dünya birimi),
+  sayı metninin world-space Canvas'ı ve `CellFeedback`.
+- Köprü, bağlantının sol/alt ucundaki hücrenin Right/Top nesnesiyle çizilir;
+  `Visual` sallanınca köprüler oynamaz.
 - `CellFeedback` şu olayları dinleyebilir: `BridgeRejected` (sallanma),
   `CellCompleted`, `CellReopened` (isteğe bağlı tepki).
 - Hücreler her bulmacada `Instantiate`/`Destroy` edilir; pool yok.
   `Instantiate` pozisyonla yapılır, `Visual`'ın localPosition'ı (0,0,0)'dır.
-- Hücre boyu Inspector'daki `_cellSize` (dünya birimi); kamera
-  `orthographicSize`'ı ızgara genişliğine göre ayarlanır.
+- Kamera tahtayı ekran boyutuna göre sığdırır; 5x5'te 1 dünya birimi 1080 px
+  genişlikte yaklaşık 50 px, 3x3'te yaklaşık 90 px.
 
 ### 4.6 Altyapı bilgisi
 
 - Unity 6000.6.7f1, URP 2D Renderer, uGUI 2.6 + TextMeshPro. Eski Input Manager.
-- `Gameplay` sahnesinde şu an Canvas veya EventSystem **yok**
-  (BG, Main Camera, GameManager, HighLight var).
+- `Gameplay` sahnesi: BG, Main Camera, GameManager, HighLight, HUD, EventSystem.
 - Font: `Assets/Resources/Alata-Regular SDF.asset` dinamik atlas; Türkçe
   karakterler atlasta henüz yok, TTF'ten çalışma anında eklenir. TTF'in
   Türkçe glifleri içerdiği doğrulanmalı.
-- Ses: bu tur yok; animasyon ve ses sonraki turda.
+- Ses: `SfxPlayer` (HUD üzerinde), 5 WAV `Assets/UI/Audio/`.
 
 ## 5. Açık sorular (bu belgeye ait)
 
@@ -241,4 +238,10 @@ sonraki turda bunları kullanır.
 - 2026-12-16 — Claude: 2. tur teslimatı derlendi, hata yok. `Sesleri Uret` 5 WAV (44.1 kHz mono, 80–390 ms) üretti; `HUD Kur` iki kez çalıştı, HUD.prefab'a AudioSource (playOnAwake kapalı) + SfxPlayer (5/5 klip) eklendi, sahne değişmedi. Play'de kare kare ölçüldü: yalnız reddedilen hücre sallanıp yerine döndü, tamamlanan hücre 0.15 sn büyüyüp döndü ve geri geldi, puan sayacı/kombo sıçraması/rekor parlaması bitince temel değere döndü, 5 sesin hepsi çaldı. Geri gönderilecek sorun yok. Not: Unity arka plandayken Play karesi ilerlemiyor; ölçüm duraklat + `EditorApplication.Step` ile yapıldı.
 - 2026-12-16 — Claude: TMP güncellemesi kabul edildi (`Examples & Extras` silindi ve .gitignore'a eklendi); bu turdaki Play'lerden sonra TMP yeniden değişmedi.
 - 2026-12-16 — Claude: üretici kotaları güncellendi (Tasarım §4): zorda 3×3 yok, ilk iki bulmaca 3×3, 30 bulmacada yerleşimler farklı. Asset kaydedilmedi.
+- 2026-12-16 — Claude: sahne boş.
+- 2026-12-16 — Claude: sahne bende (Adım H: GameManager/Cell bağlantısı, Cell.prefab Visual, kamera; Adım I ve testler).
+- 2026-12-16 — Claude: Adım H/I tamamlandı. GameManager/Cell yeniden yazıldı (tek kural sistemi HashiBoard), Cell.prefab'a `Visual` + `CellFeedback` eklendi, sol/alt köprü nesneleri ve collider kaldırıldı. HUD zaten yalnız `GameEvents` dinliyordu; sahte olaylar (`HudFakeEvents`, `TestGridCell`) yalnız editörde. Gerçek olaylarla denendi: puan/rekor/kombo, iki dokunuşlu Atla, ses, gerçek hücrede sallanma ve tamamlanma animasyonu. His sorunu: sallanma gerçek hücrede ~±7 px kalıyordu, Antigravity'ye geri gönderildi.
+- 2026-12-16 — Antigravity: `Assets/UI/Scripts/CellFeedback.cs` sallanma genliği hücredeki (`GetComponentInChildren<SpriteRenderer>()`) genişliğin oranıyla (`_shakeAmplitudeRatio = 0.12f`, Inspector'dan ayarlanabilir; `Simple` için `sprite.bounds.size.x`, `Sliced`/`Tiled` için `size.x`) ölçeklenecek ve `SpriteRenderer` yoksa mevcut `_shakeAmplitude` (`0.14f`) değerine düşecek şekilde güncellendi; Claude'dan istek: derleme kontrolü yapıp Play modunda hem gerçek `Cell.prefab` (5×5/3×3) hem `HudFakeEvents.SpawnTestCell` üzerinde sallanma genliğini doğrula.
+  (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
+- 2026-12-16 — Claude: Antigravity düzeltmesi derlendi; Play'de gerçek hücre ve test hücresi en fazla 0.220 birim sallanıp 0'a döndü (3x3'te ~±20 px, 5x5'te ~±11 px). `Alata-Regular SDF.asset` Play sırasında yine kendiliğinden değişti (dinamik atlas); commit edilmedi.
 - 2026-12-16 — Claude: sahne boş.

@@ -22,8 +22,12 @@
 ### 2.1 Sıra (dalgalı zorluk)
 
 - Zorluk deseni sabittir ve 30 adımda bir tekrar eder:
-  `KKOZ KOOZ KOZ KOOZ KKOZ KOOZ KOZ KOOZ`
-  (K = kolay, O = orta, Z = zor → 10 K, 12 O, 8 Z).
+  `KKKOOZ KOZ KOOZ KOZ KOOZ KOZ KOOZ KOZ`
+  (K = kolay, O = orta, Z = zor → 10 K, 12 O, 8 Z). Desen
+  `GameConfig.difficultyPattern`'dadır; üretici de oradan okur.
+- **İlk oynanış:** kuyruklar setin sırasıyla başlar; set, desenin ilk 6 adımı
+  3×3, 3×3, 4×4, 4×4, 4×4, 4×4 olacak şekilde dizilmiştir. Hepsi çözülürse ilk
+  30 bulmaca setteki sırayla gelir. Bir kuyruk boşalınca karıştırılarak dolar.
 - Her zorluğun **kendi kuyruğu** vardır. Desendeki sıradaki harf, o zorluğun
   kuyruğunun başındaki bulmacayı getirir.
 - Kuyruklar kendi içinde karıştırılır; zorluk deseni hiç değişmez.
@@ -79,7 +83,8 @@
 ### 2.6 Ayarlanabilir sayılar
 
 - Tüm sayılar (taban puanlar, çarpan adımı, çarpan tavanı, kombo açık/kapalı,
-  dokunma eşiği, yeni bulmaca bekleme süresi) **tek bir ScriptableObject**'te
+  dokunma eşiği, köprü dokunma toleransı, en kısa sürükleme, yeni bulmaca bekleme
+  süresi, zorluk deseni, tahta bandı) **tek bir ScriptableObject**'te
   (`GameConfig`) durur ve Inspector'dan değiştirilir. Kodda sabit sayı olmaz.
 
 ## 2.7 HUD
@@ -88,7 +93,9 @@
   gözetilir.
 - Tahta ekranın ortasındaki yaklaşık **%60'lık dikey bantta** durur. Üst bantta
   Puan, Rekor ve Kombo; alt bantta Atla düğmesi.
-- Kamera tahtayı hem genişliğe hem yüksekliğe göre bu banda sığdırır (H adımı).
+- Kamera tahtayı hem genişliğe hem yüksekliğe göre bu banda sığdırır: güvenli
+  alanın %20–%80'i (HUD bantlarının arası), yanlardan %4 pay
+  (`GameConfig.boardBand*`). Ekran/güvenli alan değişince yeniden sığdırır.
 - Metinler Türkçe: **Puan**, **Rekor**, **Atla**. Şimdilik Türkçe özel harf
   (ç, ğ, ı, İ, ö, ş, ü) gerektirmeyen metinler kullanılır (font atlası henüz
   doğrulanmadı).
@@ -115,10 +122,31 @@
 - Kaldırılanlar: hücreye dokununca tüm köprülerini silme; boşluğa dokununca 4
   yöne silme.
 - Sayı artık eksiye düşemez; eski "yanlış" (kırmızı) hücre durumu gereksizleşir.
+- Uygulama (Adım H):
+  - Hücrede **kalan** köprü sayısı yazar; 0 olunca hücre tamamlanmış rengine döner.
+  - Sürükleme, basılan hücreden en az `dragMinCells` (0.5) aralık baskın yönde
+    gidince o yöndeki ilk adaya köprü ekler. Basış hücrenin biraz dışından da
+    (aralığın ¼'ü) başlar.
+  - Dokunma: `tapMaxDistancePixels` (20 px) içinde kalan basış. Hücrenin üstündeyse
+    bir şey olmaz; değilse köprü çizgisine en fazla `bridgeTapTolerance` (0.4
+    aralık) uzaklıktaki en yakın köprü silinir (iki paralel köprü arası 1 aralık,
+    alanlar çakışmaz).
+  - UI (ör. Atla) üstünde başlayan basış tahtaya gitmez.
+  - Geçiş (0.5 sn) sırasında tahta girdisi ve Atla yok sayılır.
+  - Kayıt her ekle/sil/çözüm/atla sonrası yazılır; çözümde sıradaki bulmaca
+    hemen kaydedilir (bekleme sırasında kapanırsa oradan devam eder).
 
 ## 4. Bulmacalar
 
 - 30 adet: **10 kolay, 12 orta, 8 zor**. Yalnızca **kare** ızgara, 3×3 ile 5×5 arası.
+- Kayıtlı set: `Assets/Data/PuzzleSet.asset` (`Tools/NumberLink/Uretici/Uret ve
+  Kaydet`; kotalar dolmaz ya da doğrulama geçmezse kaydetmez).
+- **Kalite filtresi** (sahip kararı, 2026-12-16):
+  - Dört kenar satır/sütununun her birinde en az bir ada.
+  - En az ada: 3×3 → 5, 4×4 → 7, 5×5 → 9 (2n−1).
+  - Çözümde çift köprülü bağlantıların oranı en fazla %70.
+- Aday azsa deneme sayısı 10 katına kadar artırılır; kota yine dolmazsa üretici
+  durur, eşikleri kendiliğinden değiştirmez.
 - Küçük üretici + çözücü: saf C#, seed'li, `System.Random`, Unity API'si
   kullanmaz, editörde bir menüden çalışır. Oyun çalışırken üretim yapılmaz.
 - Üretim iki aşamalıdır: önce sayılar raporlanır (zorluk başına kaç aday bulundu,
@@ -133,8 +161,9 @@
   | Zor (8)    | – | 4 | 4 |
 
   Zor bulmacada 3×3 yoktur.
-- **İlk oyun:** ilk iki bulmaca 3×3 kolaydır (üretici bunları başa koyar;
-  çalışma anındaki kuyruk ilk açılışta bunu korur — Adım H).
+- **İlk oyun:** 1–2. bulmaca 3×3, 3–6. bulmaca 4×4; sonrası kotalara göre
+  karışık (üretici sıralar, çalışma anındaki kuyruk ilk açılışta set sırasını
+  kullanır).
 - **Farklı yerleşim:** seçilen 30 bulmacanın hiçbiri aynı dolu/boş hücre
   desenini paylaşmaz (desen de 8 simetriyle kanonik anahtara çevrilir).
   Doldurulamazsa üretici bunu raporlar, kendiliğinden gevşetmez.
@@ -175,14 +204,12 @@ bitirmek için gereken **en zor teknik** ve **adım sayısı** zorluğu belirler
 İpucu, menü, günün bulmacası, tema, istatistik, reklam, tam üretici sahnesi,
 cihaz titreşimi.
 
-## 7. Mevcut koddan devralınan durum (2026-12-16 itibarıyla)
+## 7. Mevcut koddan devralınan durum
 
-- `GameManager.cs` + `Cell.cs`, tek seviye, Inspector'daki `LevelData`.
+- Adım H (2026-12-16) ile eski `LevelData`, eski köprü/silme kodu, sol/alt köprü
+  nesneleri ve collider'lar kaldırıldı; tek kural sistemi `HashiBoard`.
 - Eski Input Manager kullanılıyor (`activeInputHandler: 0`); dokunma, fare
   emülasyonuyla çalışıyor.
-- Kesişme kontrolü yok; sayı eksiye düşebiliyor.
-- `levelGrid` doldurulurken `i * row + j` kullanılıyor; `i * col + j` olarak
-  düzeltilecek (ızgara kare olsa da).
 
 ## 8. Açık Sorular
 
@@ -200,3 +227,5 @@ S16, S17.
   modeli, seri puanı, görsel sallanma, test paketi yok). Yeni açık soru: S13.
 - 2026-12-16 — Claude: S13–S17 cevapları işlendi (atlanan da hemen tekrar
   gelmez, ilk rekorda bildirim yok, HUD kuralları, %60 tahta bandı).
+- 2026-12-16 — Claude: Üretici kalite filtresi, yeni desen, ilk 6 bulmaca boyutu
+  işlendi; 30 bulmaca kaydedildi. Adım H/I: kontrol ve akış uygulandı (§3).
