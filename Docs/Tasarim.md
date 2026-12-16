@@ -24,7 +24,8 @@
 - Zorluk deseni sabittir ve 30 adımda bir tekrar eder:
   `KKKOOZ KOZ KOOZ KOZ KOOZ KOZ KOOZ KOZ`
   (K = kolay, O = orta, Z = zor → 10 K, 12 O, 8 Z). Desen
-  `GameConfig.difficultyPattern`'dadır; üretici de oradan okur.
+  `Assets/LevelGenerator/Data/LevelGeneratorConfig.asset`'tedir; generator kaydederken
+  `PuzzleSet.difficultyPattern`'a yazar, oyun oradan okur.
 - **İlk oynanış:** kuyruklar setin sırasıyla başlar; set, desenin ilk 6 adımı
   3×3, 3×3, 4×4, 4×4, 4×4, 4×4 olacak şekilde dizilmiştir. Hepsi çözülürse ilk
   30 bulmaca setteki sırayla gelir. Bir kuyruk boşalınca karıştırılarak dolar.
@@ -139,7 +140,7 @@
 ## 4. Bulmacalar
 
 - 30 adet: **10 kolay, 12 orta, 8 zor**. Yalnızca **kare** ızgara, 3×3 ile 5×5 arası.
-- Kayıtlı set: `Assets/Data/PuzzleSet.asset` (`Tools/NumberLink/Uretici/Uret ve
+- Kayıtlı set: `Assets/LevelGenerator/Data/PuzzleSet.asset` (`Tools/NumberLink/LevelGenerator/Uret ve
   Kaydet`; kotalar dolmaz ya da doğrulama geçmezse kaydetmez).
 - **Kalite filtresi** (sahip kararı, 2026-12-16):
   - Dört kenar satır/sütununun her birinde en az bir ada.

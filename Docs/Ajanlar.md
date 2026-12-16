@@ -55,12 +55,13 @@
 | Yol | Sahip |
 |-----|-------|
 | `Docs/Tasarim.md`, `Docs/Ajanlar.md` (Notlar hariç) | Claude |
-| `Assets/Scripts/Core/**` (kurallar, çözücü, üretici, puan/kombo — saf C#) | Claude |
-| `Assets/Scripts/Game/**` (`GameEvents`, `GameConfig`, `PuzzleSet`, kayıt, akış) | Claude |
+| `Assets/Scripts/Core/**` (`HashiBoard` kuralları, `ScoreKeeper` puan/kombo — saf C#) | Claude |
+| `Assets/LevelGenerator/**` (çözücü, üretici, zorluk ölçer, `PuzzleSet` veri tipi ve asset'i, generator menüleri ve doğrulaması) | Claude |
+| `Assets/Scripts/Game/**` (`GameEvents`, `GameConfig`, kayıt, akış) | Claude |
 | `Assets/Scripts/GameManager.cs`, `Assets/Scripts/Cell.cs` | Claude |
 | `Assets/Prefabs/Cell.prefab` | Claude (Antigravity'nin `CellFeedback` bileşenini Claude ekler, bkz. §4.5) |
-| `Assets/Editor/NumberLink/**` (üretici ve doğrulama menüleri) | Claude |
-| `Assets/Data/**` (`GameConfig.asset`, `PuzzleSet.asset`) | Claude |
+| `Assets/Editor/NumberLink/**` (oyun doğrulamaları, oyun akışı testi, geliştirme menüsü) | Claude |
+| `Assets/Data/**` (`GameConfig.asset`) | Claude |
 | `Assets/Scenes/**` | Nöbetçi (§2.1); commit Claude |
 | `Packages/manifest.json`, `ProjectSettings/**`, `.gitignore` | Claude (istek Notlar'a) |
 | `Assets/UI/**` (HUD prefab, script, editör menüsü, animasyon, ses, `CellFeedback`) | Antigravity |
@@ -77,7 +78,7 @@ Assembly: proje `.asmdef` kullanmıyor; her şey `Assembly-CSharp` içinde.
 ```csharp
 namespace NumberLink
 {
-    public enum PuzzleDifficulty { Easy, Medium, Hard }
+    // PuzzleDifficulty { Easy, Medium, Hard }: Assets/LevelGenerator/Scripts/PuzzleSet.cs (aynı isim alanı)
     public enum BridgeRejectReason { ZeroCell, Crossing }
 
     // Hücre kök objesi (Cell) bunu uygular.
@@ -245,3 +246,4 @@ sonraki turda bunları kullanır.
   (Not: Bu satırı Claude, Antigravity'nin cevabından aynen ekledi.)
 - 2026-12-16 — Claude: Antigravity düzeltmesi derlendi; Play'de gerçek hücre ve test hücresi en fazla 0.220 birim sallanıp 0'a döndü (3x3'te ~±20 px, 5x5'te ~±11 px). `Alata-Regular SDF.asset` Play sırasında yine kendiliğinden değişti (dinamik atlas); commit edilmedi.
 - 2026-12-16 — Claude: sahne boş.
+- 2026-12-16 — Claude: Generator `Assets/LevelGenerator/` altına taşındı (Scripts, Editor, Data); `PuzzleDifficulty` artık `PuzzleSet.cs`'te, isim alanı aynı (`NumberLink`), UI kodu değişmedi.
