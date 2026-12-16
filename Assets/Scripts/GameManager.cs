@@ -11,6 +11,7 @@ public class GameManager : MonoBehaviour
 {
     [SerializeField] private GameConfig _config;
     [SerializeField] private PuzzleSet _puzzles;
+    public PuzzleSet Puzzles => _puzzles;
     [SerializeField] private Cell _cellPrefab;
     [SerializeField] private SpriteRenderer _bgSprite;
     [SerializeField] private SpriteRenderer _highlightSprite;
@@ -47,7 +48,7 @@ public class GameManager : MonoBehaviour
     {
         _camera = Camera.main;
         _highlightSprite.gameObject.SetActive(false);
-        Begin(SaveSystem.Load(_puzzles.Count, _config.PatternLength));
+        Begin(SaveSystem.Load(_puzzles.Count, _puzzles.PatternLength));
     }
 
     /// Kaydı siler ve ilk oynanıştan başlar (geliştirme menüsü kullanır).
@@ -62,7 +63,7 @@ public class GameManager : MonoBehaviour
         StopAllCoroutines();
         var difficulties = new PuzzleDifficulty[_puzzles.Count];
         for (int i = 0; i < difficulties.Length; i++) difficulties[i] = _puzzles.puzzles[i].difficulty;
-        _sequence = new PuzzleSequence(_config.difficultyPattern, difficulties, new System.Random());
+        _sequence = new PuzzleSequence(_puzzles.difficultyPattern, difficulties, new System.Random());
 
         int id;
         List<SavedBridge> bridges = null;

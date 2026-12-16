@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NumberLink.Core
+namespace NumberLink.LevelGenerator
 {
     public sealed class GeneratedPuzzle
     {

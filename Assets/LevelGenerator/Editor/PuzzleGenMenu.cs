@@ -8,17 +8,17 @@ using NumberLink.Core;
 using UnityEditor;
 using Debug = UnityEngine.Debug;
 
-namespace NumberLink.EditorTools
+namespace NumberLink.LevelGenerator
 {
     /// Üretici menüsü. Sayıları raporlar, adayları Library/NumberLink/candidates.json'a yazar.
-    /// "Uret ve Kaydet" kotalar dolar ve doğrulamalar geçerse Assets/Data/PuzzleSet.asset'i yazar.
+    /// "Uret ve Kaydet" kotalar dolar ve doğrulamalar geçerse Assets/LevelGenerator/Data/PuzzleSet.asset'i yazar.
     public static class PuzzleGenMenu
     {
         public const int BaseSeed = 20261216;
         public const int AttemptsPerSize = 20000;
         public const int MaxAttemptFactor = 10;   // aday azsa deneme en fazla 10 katına çıkar
-        public const string ConfigPath = "Assets/Data/GameConfig.asset";
-        public const string AssetPath = "Assets/Data/PuzzleSet.asset";
+        public const string ConfigPath = "Assets/LevelGenerator/Data/LevelGeneratorConfig.asset";
+        public const string AssetPath = "Assets/LevelGenerator/Data/PuzzleSet.asset";
         public const string OutPath = "Library/NumberLink/candidates.json";
         public static readonly int[] Sizes = { 3, 4, 5 };
         public static readonly Dictionary<PuzzleDifficulty, int> Targets = new Dictionary<PuzzleDifficulty, int>
@@ -52,15 +52,15 @@ namespace NumberLink.EditorTools
             public List<Entry> puzzles = new List<Entry>();
         }
 
-        [MenuItem("Tools/NumberLink/Uretici/Uret ve Raporla")]
+        [MenuItem("Tools/NumberLink/LevelGenerator/Uret ve Raporla")]
         public static string RunReport() => Run(false);
 
-        [MenuItem("Tools/NumberLink/Uretici/Uret ve Kaydet")]
+        [MenuItem("Tools/NumberLink/LevelGenerator/Uret ve Kaydet")]
         public static string RunAndSave() => Run(true);
 
         public static string Run(bool save)
         {
-            var config = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigPath);
+            var config = AssetDatabase.LoadAssetAtPath<LevelGeneratorConfig>(ConfigPath);
             string pattern = config != null ? config.difficultyPattern : null;
             var settings = GeneratorSettings.Default;
             var report = new Report
@@ -114,7 +114,7 @@ namespace NumberLink.EditorTools
 
             var queues = picked.ToDictionary(kv => kv.Key, kv => new Queue<GeneratedPuzzle>(kv.Value));
             for (int order = 0; order < pattern.Length; order++)
-                report.puzzles.Add(ToEntry(queues[GameConfig.DifficultyOf(pattern[order])].Dequeue(), order));
+                report.puzzles.Add(ToEntry(queues[PuzzleSet.DifficultyOf(pattern[order])].Dequeue(), order));
             foreach (PuzzleDifficulty d in Targets.Keys)
             {
                 var chosen = report.puzzles.Where(e => e.difficulty == d.ToString()).ToList();
@@ -133,7 +133,7 @@ namespace NumberLink.EditorTools
             if (pattern == null) { log.Add($"DUR: {ConfigPath} bulunamadi."); return false; }
             bool ok = pattern.Length == 30 && pattern.All(ch => ch == 'K' || ch == 'O' || ch == 'Z');
             foreach (var kv in Targets)
-                ok &= pattern.Count(ch => GameConfig.DifficultyOf(ch) == kv.Key) == kv.Value;
+                ok &= pattern.Count(ch => PuzzleSet.DifficultyOf(ch) == kv.Key) == kv.Value;
             log.Add(ok ? "Desen: " + pattern : $"DUR: desen gecersiz ({pattern}); 30 harf, 10 K / 12 O / 8 Z olmali.");
             return ok;
         }
@@ -168,7 +168,7 @@ namespace NumberLink.EditorTools
                 var ordered = new List<GeneratedPuzzle>();
                 for (int i = 0; i < FirstPlaySizes.Length; i++)
                 {
-                    if (GameConfig.DifficultyOf(pattern[i]) != d) continue;
+                    if (PuzzleSet.DifficultyOf(pattern[i]) != d) continue;
                     if (!bySize.TryGetValue(FirstPlaySizes[i], out var bucket) || bucket.Count == 0)
                     {
                         log.Add($"{d}: ilk oynanis icin {FirstPlaySizes[i]}x{FirstPlaySizes[i]} yok");
@@ -223,7 +223,7 @@ namespace NumberLink.EditorTools
                 if (g.IslandCount < HashiGenerator.MinIslands(e.size)) errors.Add(tag + " ada az");
                 if (!HashiGenerator.HasEdgeIslands(e.size, e.clues)) errors.Add(tag + " bos kenar");
                 if (HashiGenerator.DoubleRatio(sols[0]) > settings.MaxDoubleRatio + 1e-6f) errors.Add(tag + " cift orani yuksek");
-                if (e.difficulty != GameConfig.DifficultyOf(pattern[e.order - 1]).ToString()) errors.Add(tag + " desene uymuyor");
+                if (e.difficulty != PuzzleSet.DifficultyOf(pattern[e.order - 1]).ToString()) errors.Add(tag + " desene uymuyor");
                 if (e.difficulty == "Hard" && e.size == 3) errors.Add(tag + " zor 3x3");
                 if (e.order <= FirstPlaySizes.Length && e.size != FirstPlaySizes[e.order - 1]) errors.Add(tag + " ilk oynanis boyutu yanlis");
                 if (!keys.Add(e.key)) errors.Add(tag + " kopya");
@@ -259,11 +259,12 @@ namespace NumberLink.EditorTools
             var set = AssetDatabase.LoadAssetAtPath<PuzzleSet>(AssetPath);
             bool create = set == null;
             if (create) set = UnityEngine.ScriptableObject.CreateInstance<PuzzleSet>();
+            set.difficultyPattern = report.pattern;
             set.puzzles = report.puzzles.Select(e => new PuzzleDef
             {
                 id = e.id, size = e.size, technique = e.technique, clues = (int[])e.clues.Clone(),
                 difficulty = (PuzzleDifficulty)Enum.Parse(typeof(PuzzleDifficulty), e.difficulty),
-                solution = e.solution.Select(b => new SavedBridge { r1 = b.r1, c1 = b.c1, r2 = b.r2, c2 = b.c2, count = b.count }).ToList()
+                solution = e.solution.Select(b => new PuzzleBridge { r1 = b.r1, c1 = b.c1, r2 = b.r2, c2 = b.c2, count = b.count }).ToList()
             }).ToList();
             if (create) AssetDatabase.CreateAsset(set, AssetPath);
             EditorUtility.SetDirty(set);

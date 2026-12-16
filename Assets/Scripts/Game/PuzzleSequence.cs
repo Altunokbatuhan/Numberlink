@@ -46,7 +46,7 @@ namespace NumberLink
         public int Next()
         {
             PatternIndex = (PatternIndex + 1) % _pattern.Length;
-            var d = GameConfig.DifficultyOf(_pattern[PatternIndex]);
+            var d = PuzzleSet.DifficultyOf(_pattern[PatternIndex]);
             var q = _queues[(int)d];
             if (q.Count == 0)
             {

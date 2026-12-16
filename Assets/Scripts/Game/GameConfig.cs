@@ -19,8 +19,6 @@ namespace NumberLink
 
         [Header("Akış")]
         [Min(0f)] public float nextPuzzleDelay = 0.5f;
-        [Tooltip("30 adımlık zorluk deseni: K = kolay, O = orta, Z = zor (Docs/Tasarim.md §2.1).")]
-        public string difficultyPattern = "KKKOOZKOZKOOZKOZKOOZKOZKOOZKOZ";
 
         [Header("Kontrol")]
         [Tooltip("Bu mesafeden (piksel) az hareket eden basış dokunma sayılır.")]
@@ -34,13 +32,6 @@ namespace NumberLink
         [Range(0f, 0.5f)] public float boardBandBottom = 0.2f;
         [Range(0.5f, 1f)] public float boardBandTop = 0.8f;
         [Range(0f, 0.2f)] public float boardSideMargin = 0.04f;
-
-        public int PatternLength => difficultyPattern.Length;
-
-        public PuzzleDifficulty DifficultyAt(int index) => DifficultyOf(difficultyPattern[index]);
-
-        public static PuzzleDifficulty DifficultyOf(char c) =>
-            c == 'K' ? PuzzleDifficulty.Easy : c == 'O' ? PuzzleDifficulty.Medium : PuzzleDifficulty.Hard;
 
         public ScoreRules ToScoreRules() => new ScoreRules(
             easyPoints, mediumPoints, hardPoints,

@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace NumberLink
 {
-    public enum PuzzleDifficulty { Easy, Medium, Hard }
     public enum BridgeRejectReason { ZeroCell, Crossing }
 
     /// Hücre kök objesi bunu uygular; UI bileşenleri koordinatı buradan okur.

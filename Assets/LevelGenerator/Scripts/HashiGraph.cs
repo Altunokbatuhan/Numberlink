@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NumberLink.Core
+namespace NumberLink.LevelGenerator
 {
     /// Bulmacanın değişmeyen yapısı: adalar, komşu bağlantılar, kesişen bağlantı çiftleri.
     /// Çözücü, zorluk ölçer ve üretici bunu paylaşır. Hücre indeksi row * Size + col.

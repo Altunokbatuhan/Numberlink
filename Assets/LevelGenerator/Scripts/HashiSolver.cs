@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NumberLink.Core
+namespace NumberLink.LevelGenerator
 {
     /// Yalnızca sayı kuralları + en fazla 2 köprü + kesişme yasağıyla çözüm sayar.
     /// Tek parça kuralı burada KULLANILMAZ (Docs/Tasarim.md §4).

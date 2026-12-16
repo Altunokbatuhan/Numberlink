@@ -1,6 +1,6 @@
 using System;
 
-namespace NumberLink.Core
+namespace NumberLink.LevelGenerator
 {
     public struct RateResult
     {

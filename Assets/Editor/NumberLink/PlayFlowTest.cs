@@ -31,7 +31,7 @@ namespace NumberLink.EditorTools
         {
             if (!EditorApplication.isPlaying) { Debug.LogWarning("[OyunAkisi] Play modunda calistir."); return; }
             gm = Object.FindAnyObjectByType<GameManager>();
-            cfg = AssetDatabase.LoadAssetAtPath<GameConfig>(PuzzleGenMenu.ConfigPath);
+            cfg = AssetDatabase.LoadAssetAtPath<GameConfig>("Assets/Data/GameConfig.asset");
             errors.Clear(); order.Clear(); solvedIds.Clear(); delays.Clear();
             startedId = handledId = -1; solves = skips = frames = recordBrokenCount = lastBrokenOld = 0;
             expScore = expStreak = expRecord = shownScore = shownRecord = 0;
@@ -68,7 +68,7 @@ namespace NumberLink.EditorTools
                 var p = gm.CurrentPuzzle;
                 int step = order.Count;
                 order.Add(p.id);
-                if (p.difficulty != cfg.DifficultyAt(step % cfg.PatternLength)) errors.Add($"adim {step + 1}: zorluk desene uymuyor");
+                if (p.difficulty != gm.Puzzles.DifficultyAt(step % gm.Puzzles.PatternLength)) errors.Add($"adim {step + 1}: zorluk desene uymuyor");
                 if (step > 0 && order[step - 1] == p.id) errors.Add($"adim {step + 1}: ayni bulmaca art arda");
 
                 if (solves == 3 && !skippedOnce)
@@ -160,6 +160,6 @@ namespace NumberLink.EditorTools
             if (errors.Count == 0) Debug.Log(LastResult); else Debug.LogError(LastResult);
         }
 
-        private static int SizeOf(int id) => AssetDatabase.LoadAssetAtPath<PuzzleSet>(PuzzleGenMenu.AssetPath).puzzles[id].size;
+        private static int SizeOf(int id) => gm.Puzzles.puzzles[id].size;
     }
 }
